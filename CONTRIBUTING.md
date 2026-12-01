@@ -1,6 +1,6 @@
 # Contributing to Formula 25
 
-Use Node.js 24 LTS. Run `npm ci` and `npm run dev` from the repository root. Run `npm test` and `npm run build` before opening a pull request. The build is self-contained. Python is only needed to regenerate season data.
+Use Node.js 24 LTS. Run `pnpm install --frozen-lockfile` and `pnpm run dev` from the repository root. Run `pnpm test` and `pnpm run build` before opening a pull request. The build is self-contained. Python is only needed to regenerate season data.
 
 For handling or contact issues, include the venue, position on the lap, assists, inputs and a repeatable driving scenario. For rendering issues, include the browser, graphics mode and cockpit frame timing. Report bugs or discuss changes in the [issue tracker](https://github.com/aravhawk/formula-25/issues).
 
