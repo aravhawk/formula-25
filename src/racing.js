@@ -217,7 +217,9 @@ export class GrandPrix{
         if(car===d){
           d.boost=!d.reverse&&!!input.boost&&d.energy>.003&&d.throttle>.55&&d.braking<.08;
           d.drs=!!input.drs&&this.drsReady&&!input.brake&&d.speed>23;
-          d.energy=clamp(d.energy+dt*((d.braking*.050+(1-d.throttle)*.004)-(d.boost?.060:0)),0,1);
+          // Harvest on deceleration only, with less power available at low wheel speed.
+          const harvest=d.reverse?0:Math.min(1,d.speed/35)*(d.braking*.050+(1-d.throttle)*.004);
+          d.energy=clamp(d.energy+dt*(d.boost?-.060:harvest),0,1);
           d.step(dt,input);
         }else if(this.raceTime>car.reaction){
           const accel=Math.min(15,775/Math.max(18,car.speed))*(1-(car.speed/99)**3);
@@ -270,8 +272,10 @@ export class GrandPrix{
     this.sector=d.distance<0?1:s<this.track.sectors[0]?1:s<this.track.sectors[1]?2:3;
     if(d.distance>0&&sectorBefore!==this.sector){
       const split=this.raceTime-this.sectorTime;this.sectorTime=this.raceTime;
-      this.bestSectors[sectorBefore-1]=Math.min(this.bestSectors[sectorBefore-1],split);
-      this.say('S'+sectorBefore+'   '+split.toFixed(3),2);
+      const previous=this.bestSectors[sectorBefore-1];
+      this.bestSectors[sectorBefore-1]=Math.min(previous,split);
+      const delta=Number.isFinite(previous)?'   '+(split<previous?'−':'+')+Math.abs(split-previous).toFixed(3):'';
+      this.say('S'+sectorBefore+'   '+split.toFixed(3)+delta,2);
     }
     if(this.state==='finished')this.decide();
   }

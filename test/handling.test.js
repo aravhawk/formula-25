@@ -111,3 +111,19 @@ for(const [label,assists] of [['with every assist',{tc:1,abs:true,steer:true}],[
       const real={13:100.6,3:87.0,12:84.9}[round];assert(d.lapTimes[0]<real*1.15&&d.lapTimes[0]>real*.97,'lap of '+d.lapTimes[0].toFixed(1)+' s at round '+round);
     }
   });
+test('Digital taps build less lock at speed and release promptly',()=>{
+  const fast=car(80),slow=car(15);
+  for(const d of [fast,slow])run(d,.05,{digital:true,steer:1});
+  assert(fast.steer>0&&fast.steer<slow.steer);
+  run(fast,.05,{});
+  assert.equal(fast.steer,0);
+});
+test('ERS cannot recharge by holding the brakes on the grid after lights out',()=>{
+  const g=new FlyingLap(monza,events[15]),d=g.player;
+  d.energy=.5;d.speed=0;
+  for(let i=0;i<120;i++)g.tick(STEP,{brake:1});
+  assert.equal(d.energy,.5);
+  d.speed=50;
+  for(let i=0;i<30;i++)g.tick(STEP,{brake:1});
+  assert(d.energy>.5);
+});

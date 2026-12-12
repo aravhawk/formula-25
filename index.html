@@ -85,18 +85,23 @@
  <header class="topbar">
   <a class="brand" href="#" aria-label="Formula 25 home"><i class="brand-mark"></i>FORMULA <em>25</em></a>
   <nav id="tabs" aria-label="Main menu"><span class="glyph" data-glyph="tabPrev"></span><button data-view="race">Race</button><button data-view="calendar">Calendar</button><button data-view="standings">Standings</button><button data-view="controls">Controls</button><button data-view="settings">Settings</button><span class="glyph" data-glyph="tabNext"></span></nav>
-  <div class="driver-tag" aria-label="Driver"><b>1</b><span><strong>Max Verstappen</strong><small>Oracle Red Bull Racing</small></span></div>
+  <div class="driver-tag" aria-label="Driver"><b>1</b><span><strong>Max Verstappen</strong><small>Oracle Red Bull Racing · RB21</small></span></div>
  </header>
  <div class="views">
   <section class="view" id="view-race" aria-label="Race">
-   <div class="hero"><p class="label">Oracle Red Bull Racing · 2025</p><h1>RB<span>21</span></h1>
-    <div class="driver-line"><b>1</b>Max Verstappen</div>
-    <dl class="specs"><div><dt>Power unit</dt><dd>Honda RBPTH003</dd></div><div><dt>Engine</dt><dd>1.6 L V6 turbo hybrid</dd></div><div><dt>Rev limit</dt><dd>15,000 rpm</dd></div><div><dt>Gearbox</dt><dd>8-speed</dd></div><div><dt>Minimum weight</dt><dd>800 kg</dd></div></dl></div>
+   <div class="hero">
+    <p class="label" id="roundLabel"></p>
+    <h1><span id="venue"></span><em id="eventTitle">Grand Prix</em></h1>
+    <p class="where" id="circuitName"></p>
+    <div class="event-nav"><button id="prev" class="arrow" aria-label="Previous Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button><button id="next" class="arrow" aria-label="Next Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button><button id="chooseMap" class="link">All 24 circuits<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button></div>
+   </div>
    <div class="dock">
-    <div class="event"><div><p class="label" id="roundLabel"></p><h2 id="venue"></h2><p class="where" id="circuitName"></p>
-      <dl class="facts"><div><dt>Lap</dt><dd id="factLength"></dd></div><div><dt>Grand Prix</dt><dd id="factLaps"></dd></div><div><dt>Track</dt><dd id="conditions"></dd></div></dl>
-      <div class="event-nav"><button id="prev" class="arrow" aria-label="Previous Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button><button id="next" class="arrow" aria-label="Next Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button><button id="chooseMap" class="link">All 24 circuits<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button></div></div>
-     <div id="trackMap" class="map" aria-hidden="true"></div></div>
+    <div class="event">
+     <div id="trackMap" class="map" aria-hidden="true"></div>
+     <div><h2 id="city"></h2>
+      <dl class="facts"><div><dt>Lap length</dt><dd id="factLength"></dd></div><div><dt>Grand Prix</dt><dd id="factLaps"></dd></div><div><dt>Track</dt><dd id="conditions"></dd></div></dl>
+     </div>
+    </div>
     <div class="setup"><div class="option"><span>Mode</span><div class="chips" role="group" aria-label="Race mode"><button id="gpMode" aria-pressed="true">Single race</button><button id="seasonMode" aria-pressed="false">Championship</button></div></div>
      <div class="option" id="formatWrap" hidden><span>Session</span><select id="format" aria-label="Session"><option value="gp">Grand Prix</option><option value="sprint">Sprint</option></select></div>
      <div class="option"><span>Distance</span><select id="distance" aria-label="Distance"><option value="1">1 lap</option><option value="3" selected>3 laps</option><option value="half" data-short="50%">50% race</option><option value="full" data-short="Full">Full distance</option></select></div>
@@ -120,6 +125,8 @@
  <div id="keys" class="keys" aria-label="Controls"></div><div class="keyhint"><span class="for-keys"><kbd>H</kbd> Controls <kbd>Esc</kbd> Pause</span><span class="for-pad"><kbd data-pad="select"></kbd> Controls <kbd data-pad="start"></kbd> Pause</span></div>
  <div class="hud telemetry"><canvas id="raceMap" width="220" height="142"></canvas><div class="status" id="tyres"></div><div class="status" id="condition"></div><div class="status" id="deploy"></div></div>
  <aside id="coach" hidden aria-live="polite"><span class="kicker" id="coachStep"></span><strong id="coachTitle"></strong><span id="coachHint"></span><button id="endPractice">End practice</button></aside>
+ <div id="traffic" aria-label="Nearby cars"><i></i><i></i></div>
+ <div id="brakeCue" hidden><b></b><span></span></div>
  <div id="startLights" aria-label="Race start lights"></div><div id="radio"></div>
  <div id="touch"><div><button data-drive="left" aria-label="Steer left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button><button data-drive="right" aria-label="Steer right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button></div><div><button data-drive="boost">ERS</button><button data-drive="drs">DRS</button><button data-drive="brake">BRK</button><button data-drive="throttle">THR</button></div></div>
 </section>

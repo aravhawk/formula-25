@@ -15,7 +15,7 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-Open the local URL printed by Vite. Choose **First drive** to learn the controls or **Race** to line up on the grid. The game loads its assets over HTTP.
+Open the local URL printed by Vite. Choose **First drive** to learn the controls or **Start race** to line up on the grid. The game loads its assets over HTTP.
 
 ## Deploy to Vercel
 
@@ -30,6 +30,10 @@ While driving, the game requests an IndexedDB checkpoint every half second. It r
 Sudden power loss can recover only the last committed checkpoint. A busy disk, browser eviction, private browsing or clearing site data can reduce or erase recovery. If the browser refuses writes, the cockpit displays a warning. Saves stay on the device. A Vercel preview URL and the production domain have separate storage.
 
 ## Driving
+
+The yellow dot on the map marks your car. Blue dots show rivals. A yellow arrow warns that a car is closing from that side. Red means there is overlap. With the racing line enabled, the top of the screen shows an estimated distance to braking and the target corner speed. The estimate follows the ideal line and does not account for damage or traffic. Sector splits show the difference from your previous best in the session.
+
+Keyboard and touch steering build more gradually at high speed. Lifting the throttle adds rear-axle engine braking. Energy recovery fades at low speed. The frame readout is available in Settings.
 
 Choose **First drive** for a guided solo run. The engineer follows your inputs through throttle, steering, braking and ERS deployment. You can replay it from the garage. Choose a venue and race distance. Start a Grand Prix from Verstappen’s 2025 grid slot or take a flying qualifying lap against the other drivers’ best recorded 2025 qualifying times. Sprint events use the 2025 Sprint grid. Championship progress saves after each classified race.
 

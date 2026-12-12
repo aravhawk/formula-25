@@ -30,7 +30,7 @@ function outline(round,marker){
   const line=outlines[round-1];if(!line)return '';
   let d='M';for(let i=0;i<line.length;i+=2)d+=(i?'L':'')+line[i]+' '+line[i+1];
   d+='Z';
-  return '<svg viewBox="0 0 1000 600"><path class="trace" pathLength="1" d="'+d+'"/>'+(marker?'<circle r="12"><animateMotion dur="18s" repeatCount="indefinite" path="'+d+'"/></circle>':'')+'</svg>';
+  return '<svg viewBox="0 0 1000 600"><path class="trace" pathLength="1" d="'+d+'"/>'+(marker&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'<circle r="21"><animateMotion dur="18s" repeatCount="indefinite" path="'+d+'"/></circle>':'')+'</svg>';
 }
 function hints(){
   const open=$('sheet').open;
@@ -108,7 +108,10 @@ async function select(index,format='gp',savedSprint){
   $('grid').disabled=isSprint;
   if(isSprint)$('grid').value='race';
   $('venue').textContent=e.name;
-  $('roundLabel').textContent='Round '+e.round+' of 24 · '+day(e)+(isSprint?' · Sprint':'');$('circuitName').textContent=e.circuit;
+  $('venue').style.fontSize=Math.min(1,9/e.name.length)+'em';
+  $('eventTitle').textContent=isSprint?'Sprint':'Grand Prix';
+  $('city').textContent=e.city;
+  $('roundLabel').textContent='Round '+pad(e.round)+' / 24   ·   '+longDay(e)+' 2025'+(isSprint?' · Sprint':'');$('circuitName').textContent=e.circuit;
   $('conditions').textContent='Dry, '+light(e).toLowerCase();
   $('factLength').textContent=(e.length/1000).toFixed(3)+' km';$('factLaps').textContent=(isSprint?sprint.laps:e.laps)+' laps';$('factLaps').previousElementSibling.textContent=isSprint?'Sprint':'Grand Prix';
   $('prev').disabled=$('next').disabled=champ;
@@ -127,7 +130,7 @@ function updateDistance(){const e=isSprint?sprints[events[idx].round]:events[idx
 function setStartLabel(){
   const done=mode==='season'&&rounds.length===24,qualify=$('grid').value==='qualify',count=laps();
   $('start').innerHTML='<span><small>'+(done?'All 24 rounds scored':safe(events[idx].name)+' · '+(qualify?'one flying lap':count+(count===1?' lap':' laps')+' from P'+(gridSlot+1)))+'</small><strong>'+
-    (done?'Season complete':qualify?'Qualify':isSprint?'Start Sprint':'Race')+'</strong></span>'+icon('go');
+    (done?'Season complete':qualify?'Qualify':isSprint?'Start Sprint':'Start race')+'</strong></span>'+icon('go');
   for(const id of ['distance','difficulty','grid','format'])chips(id);
   if(!restoringSetup)write('weekend',weekend());
 
@@ -182,7 +185,7 @@ function controlsView(){$('controlsBody').innerHTML=controlsPanel(input.device);
 const prefs=[
   ['Graphics',[
     ['quality','Quality',[['auto','Adaptive'],['ultra','Ultra'],['performance','Performance']],'auto','Ultra adds sharper shadows and mirrors and a higher resolution ceiling. Resolution adjusts to target 120 fps on high-refresh displays.'],
-    ['readout','Frame readout',[['on','On'],['off','Off']],'on','Shows resolution, average fps and p95 frame time. At 120 fps each frame has 8.33 ms.']]],
+    ['readout','Frame readout',[['on','On'],['off','Off']],'off','Shows resolution, average fps and p95 frame time. At 120 fps each frame has 8.33 ms.']]],
   ['Driving',[
     ['traction','Traction control',[['full','Full'],['medium','Medium'],['off','Off']],'medium','Full keeps the rear tyres from spinning. Medium lets the rear slide under power. Off is how the real car runs: too much throttle in a low gear spins it.'],
     ['abs','Anti-lock brakes',[['on','On'],['off','Off']],'on','Off is how the real car runs. Full brake pressure at low speed locks the front tyres and the car goes straight on.'],
@@ -441,10 +444,6 @@ addEventListener('keydown',event=>{
 });
 addEventListener('click',event=>{if(inMenu()&&event.target.closest?.('button,a'))blip('ok');},true);
 watchGamepad(inMenu,act);
-if(matchMedia('(pointer:fine)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
-  const art=document.querySelector('.backdrop i');
-  $('garage').addEventListener('pointermove',event=>{art.style.setProperty('--px',(event.clientX/innerWidth-.5).toFixed(3));art.style.setProperty('--py',(event.clientY/innerHeight-.5).toFixed(3));});
-}
 cards();hints();
 Promise.all([json('calendar'),json('qualifying'),json('sprints'),json('outlines')]).then(async([list,q,sp,lines])=>{
   events=list;references=q;sprints=sp;outlines=lines;await refreshContinue();const setup=read('weekend',null);
