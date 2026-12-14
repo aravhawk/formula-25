@@ -1,3 +1,4 @@
+import {proximity,brakingCue} from './race-guide.js';
 import {FirstDrive} from './first-drive.js';
 import {MotorAudio} from './audio.js';
 import {DriverView} from './driver-view.js';
@@ -19,6 +20,13 @@ const $=id=>document.getElementById(id);
 const shown=new Map();
 const put=(id,value,key='textContent')=>{if(shown.get(id)!==value){shown.set(id,value);$(id)[key]=value;}};
 const keyFor={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'throttle',KeyW:'throttle',ArrowDown:'brake',KeyS:'brake',ShiftLeft:'boost',ShiftRight:'boost',Space:'drs'};
+// Virtual keyboards may send a key without a physical scan code.
+function driveKey({code,key}){
+  if(code&&code!=='Unidentified')return code;
+  if(key===' ')return 'Space';
+  if(key==='Shift')return 'ShiftLeft';
+  return /^[a-z]$/i.test(key)?'Key'+key.toUpperCase():key;
+}
 export class Session{
   static async create(game,hooks){
     const cockpit=await Cockpit.create();
@@ -30,8 +38,8 @@ export class Session{
     this.pose=Object.create(game.player);
     this.before={distance:game.player.distance,heading:game.player.heading,offset:game.player.offset};
     const level=read('vibration','strong');
-    this.line=true;this.keys=new Set();this.touches=new Map();this.lastButtons=null;this.haptics=level==='off'?null:new Haptics(level);this.triggers=read('triggers','on')==='on'&&dualsense.supported?new Triggers(level==='off'?'on':level):null;this.abort=new AbortController();
-    this.phase='driving';this.nextSave=0;this.paused=true;this.active=true;this.previous=0;this.acc=0;this.hudAfter=0;this.shakeAfter=0;this.held=0;this.restored=false;shown.clear();this.readout=read('readout','on')==='on';
+    this.line=true;this.keys=new Set();this.heldActions=new Set();this.touches=new Map();this.lastButtons=null;this.haptics=level==='off'?null:new Haptics(level);this.triggers=read('triggers','on')==='on'&&dualsense.supported?new Triggers(level==='off'?'on':level):null;this.abort=new AbortController();
+    this.phase='driving';this.nextSave=0;this.paused=true;this.active=true;this.previous=0;this.acc=0;this.hudAfter=0;this.shakeAfter=0;this.held=0;this.restored=false;shown.clear();this.readout=read('readout','off')==='on';
     const on=(target,type,callback)=>target.addEventListener(type,callback,{signal:this.abort.signal});
     on(window,'resize',()=>this.resize());on(window,'blur',()=>this.pause());
     on(document,'visibilitychange',()=>{if(document.hidden){if(this.paused)this.hooks.save(this,true);else this.pause();}});
@@ -39,7 +47,7 @@ export class Session{
     on(document,'freeze',()=>this.hooks.save(this,true));
     on(window,'keydown',event=>{
       if(this.paused||!this.active||document.querySelector('dialog[open]'))return;
-      const key=event.code;
+      const key=driveKey(event);
       if(keyFor[key]){event.preventDefault();this.keys.add(key);}
       if(event.repeat)return;
       if(key==='Escape'||key==='KeyP'){event.preventDefault();this.pause();}
@@ -50,7 +58,7 @@ export class Session{
       if(key==='KeyH')this.toggleHelp();
       if(key==='KeyF')fullscreen();
     });
-    on(window,'keyup',event=>this.keys.delete(event.code));
+    on(window,'keyup',event=>this.keys.delete(driveKey(event)));
     // A pad that drops its Bluetooth link mid-corner stops the race instead of the car coasting on.
     on(window,'gamepaddisconnected',event=>{if(input.device==='pad'&&event.gamepad.index===this.pad?.index){this.padLost=true;this.pause();}});
     for(const b of document.querySelectorAll('[data-drive]')){
@@ -79,7 +87,10 @@ export class Session{
     if(w&&h){this.world.resize(w,h);this.cockpit.resize(w,h);}
   }
   inputs(){
-    const held=new Set([...this.keys].map(k=>keyFor[k]).concat([...this.touches.values()]));
+    const held=this.heldActions;
+    held.clear();
+    for(const key of this.keys)held.add(keyFor[key]);
+    for(const action of this.touches.values())held.add(action);
     const pad=activePad(),v=i=>pad?.buttons[i]||0,pedal=i=>v(i)<.04?0:v(i);
     this.pad=pad?.pad;
     if(pad){const pressed=pad.buttons.map(value=>value>.5);
@@ -92,7 +103,7 @@ export class Session{
       if(pad.busy||stick(pad.x)||pedal(6)||pedal(7))noteDevice('pad',pad.family);
       this.lastButtons=pressed;}
     const steer=Number(held.has('right'))-Number(held.has('left'))+stick(pad?.x||0);
-    return {steer:clamp(steer,-1,1),throttle:Math.max(+held.has('throttle'),pedal(7)),brake:Math.max(+held.has('brake'),pedal(6)),
+    return {digital:held.has('right')||held.has('left'),steer:clamp(steer,-1,1),throttle:Math.max(+held.has('throttle'),pedal(7)),brake:Math.max(+held.has('brake'),pedal(6)),
       boost:held.has('boost')||v(0)>.5,drs:held.has('drs')||v(1)>.5};
   }
   pause(){if(this.paused||!this.active||this.game.state==='finished')return;
@@ -125,7 +136,21 @@ export class Session{
     put('tyres','<i style="--tyre:'+tyreColor[d.tyre]+'"></i>'+d.tyre+' · '+Math.round(100-d.wear*100)+'%','innerHTML');
     put('condition',(d.damage>.025?'Wing '+Math.round((1-d.damage)*100)+'% · ':'')+Math.round(d.tyres.temp.reduce((a,b)=>a+b)/4)+' °C');
     put('deploy',d.pit?'PIT LIMITER':d.reverse?'REVERSE':d.requested?'BOX · '+g.nextTyre:d.drs?'DRS OPEN':g.drsReady?'DRS AVAILABLE':'ERS '+Math.round(d.energy*100)+'%');
-    g.track.drawMap($('raceMap'),d.distance,'#ff6c44');
+    g.track.drawMap($('raceMap'),d.distance,'#ffd21f',g.ai);
+    const [left,right]=proximity(g),traffic=$('traffic');
+    if(this.left!==left){traffic.firstElementChild.dataset.level=left;this.left=left;}
+    if(this.right!==right){traffic.lastElementChild.dataset.level=right;this.right=right;}
+    const cue=this.line&&brakingCue(g),panel=$('brakeCue');
+    panel.hidden=!cue;
+    if(cue){
+      const prompt=cue.distance?cue.distance+' m':'Brake';
+      if(panel.firstElementChild.textContent!==prompt){
+        panel.firstElementChild.textContent=prompt;
+        panel.classList.toggle('urgent',!cue.distance);
+      }
+      const target=cue.kmh+' km/h';
+      if(panel.lastElementChild.textContent!==target)panel.lastElementChild.textContent=target;
+    }
     $('startLights').hidden=g.state!=='grid';[...$('startLights').children].forEach((l,i)=>l.classList.toggle('on',i<g.lights));
     $('keys').classList.toggle('show',this.help??(g.state==='grid'||g.raceTime<7||!!g.practice));
     put('perf',this.readout?this.world.backend+(this.world.status?' · '+this.world.status:''):'');

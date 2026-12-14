@@ -106,7 +106,7 @@ export class Circuit {
     const f=this.at(distance);
     return [f.x+f.nx*offset, surfaceY(f,offset)+height, f.z+f.nz*offset];
   }
-  drawMap(canvas,distance=null,color='#d6ff38') {
+  drawMap(canvas,distance=null,color='#d6ff38',rivals=[]) {
     const ctx=canvas.getContext('2d'),[x0,z0,x1,z1]=this.bounds;
     const w=canvas.width,h=canvas.height,pad=8,scale=Math.min((w-pad*2)/(x1-x0),(h-pad*2)/(z1-z0));
     const x=p=>(p-x0)*scale+(w-(x1-x0)*scale)/2,z=p=>(p-z0)*scale+(h-(z1-z0)*scale)/2;
@@ -124,6 +124,11 @@ export class Circuit {
       cache={layer,tint};this.mapCache.set(canvas,cache);
     }
     ctx.clearRect(0,0,w,h);ctx.drawImage(cache.layer,0,0);
+    ctx.fillStyle='#91baff';ctx.strokeStyle='#101723';ctx.lineWidth=1.5;
+    for(const car of rivals){
+      const p=this.points[Math.floor(wrap(car.distance,this.length)/this.step)%this.points.length];
+      ctx.beginPath();ctx.arc(x(p[0]),z(p[2]),4,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
     if(distance!==null){const f=this.at(distance);ctx.beginPath();ctx.arc(x(f.x),z(f.z),5.5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#141815';ctx.lineWidth=2;ctx.stroke();}
   }
 }

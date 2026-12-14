@@ -63,7 +63,9 @@ export class Drive {
     const demand=clamp(input.steer ?? (Number(!!input.right)-Number(!!input.left)),-1,1);
     // Keyboard lock builds progressively. A quick lift or countersteer unloads the tires.
     const reversing=this.steer*demand<0;
-    const rate=demand===0||reversing?16:8.5;
+    // Short digital taps need finer control at speed. Preserve fast corrections
+    // and the full analogue response of a stick.
+    const rate=demand===0||reversing?16:input.digital?8.5-4*clamp((v-20)/60,0,1):8.5;
     this.steer+=clamp(demand-this.steer,-rate*dt,rate*dt);
     const throttle=clamp(Number(input.throttle||0),0,1),brake=clamp(Number(input.brake||0),0,1);
     this.throttle+=clamp(throttle-this.throttle,-32*dt,22*dt);
@@ -87,6 +89,10 @@ export class Drive {
     const delivery=this.shiftCut>0||this.engineRPM>=LIMITER_RPM?0:this.gear===1?1:clamp(this.rpm/.66,.18,1);
     this.shiftCut=Math.max(0,this.shiftCut-dt);
     const driveDemand=delivery*Math.min(15.4,power/Math.max(v,9))*this.throttle*(1-this.braking);
+    // Closed-throttle compression acts on the driven axle. Fade it out
+    // near idle, through shifts and as the brake pedal takes over.
+    const overrun=this.shiftCut>0?0:1.65*this.rpm**2*clamp((v-4)/10,0,1)
+      *Math.max(0,1-5*this.throttle)*(1-this.braking);
     const brakeDemand=this.braking*BRAKE_MAX,{tc,abs}=this.assists;
     const lock=steerLock(car,v);
     let delta=this.steer*lock;
@@ -110,6 +116,7 @@ export class Drive {
     const staticF=car.grip*normalLoad*CG_REAR/WHEELBASE+downforce*AERO_FRONT,staticR=car.grip*normalLoad*CG_FRONT/WHEELBASE+downforce*(1-AERO_FRONT);
     const slope=Math.sqrt(1+f.grade*f.grade),h=dt/SUBSTEPS,rolling=.12+this.tyres.rolling*Math.min(v/3,1);
     let psi=this.heading+this.bodyYaw,u=v*Math.cos(this.bodyYaw),w=-v*Math.sin(this.bodyYaw),r=this.yawRate;
+    const transferBlend=1-Math.exp(-h*28);
     let sumX=0,sumY=0,slipF=this.slipF,slipR=this.slipR;
     for(let i=0;i<SUBSTEPS;i++){
       // Braking moves load to the front axle and acceleration to the rear.
@@ -129,6 +136,7 @@ export class Drive {
         const lateralUse=Math.abs(angle)>=PEAK_SLIP?.98:Math.min(.98,Math.abs(corner));
         const reserve=cap*Math.sqrt(1-lateralUse*lateralUse);
         let brake=.5*brakeDemand*(steerable?BRAKE_FRONT:1-BRAKE_FRONT);
+        if(!steerable)brake+=overrun*.5*clamp(1-Math.abs(angle)/PEAK_SLIP,0,1);
         let drive=steerable?0:.5*driveDemand;
         if(abs&&brake>0){
           const loose=Math.min(1,Math.abs(slipR)/PEAK_SLIP);
@@ -148,7 +156,7 @@ export class Drive {
       slipF=(this.angles[0]+this.angles[1])*.5;slipR=(this.angles[2]+this.angles[3])*.5;
       this.fyF=this.fy[0]+this.fy[1];this.fyR=this.fy[2]+this.fy[3];
       const speed=Math.hypot(u,w),resist=speed>.05?(dragK*speed*speed+rolling)/speed:0;
-      this.ax+=(ax-this.ax)*(1-Math.exp(-h*28));sumX+=ax-resist*u;sumY+=ay;
+      this.ax+=(ax-this.ax)*transferBlend;sumX+=ax-resist*u;sumY+=ay;
       const before=u;
       const cs=Math.cos(psi),sn=Math.sin(psi);
       u+=h*(ax-resist*u+w*r+G*(f.bank*sn-f.grade*cs));
@@ -156,9 +164,9 @@ export class Drive {
       r+=h*moment/GYRATION;
       // Brakes and drag bring the car to rest. They cannot push it the other way.
       if(driveDemand<.05&&Math.hypot(u,w)<.45&&(before*u<=0||Math.hypot(u,w)<.3)){u=0;w=0;if(Math.abs(r)<.4)r=0;}
-      const now=Math.hypot(u,w),course=psi+Math.atan2(w,u);
-      const ds=now*Math.cos(course)*h/(slope*Math.max(.72,1-f.curvature*this.offset));
-      this.offset+=now*Math.sin(course)*h;this.distance+=ds;psi+=r*h-f.curvature*ds;
+      // Rotate body velocity directly into the road frame.
+      const ds=(u*cs-w*sn)*h/(slope*Math.max(.72,1-f.curvature*this.offset));
+      this.offset+=(u*sn+w*cs)*h;this.distance+=ds;psi+=r*h-f.curvature*ds;
     }
     let speed=Math.hypot(u,w);
     if(speed>maxSpeed*1.075){u*=maxSpeed*1.075/speed;w*=maxSpeed*1.075/speed;speed=maxSpeed*1.075;}

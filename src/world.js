@@ -1,3 +1,4 @@
+import {surfaceY} from './circuit.js';
 import {assetUrl,seasonData} from './assets.js';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
 import * as T from 'three';
@@ -11,6 +12,10 @@ import {createGraphics,graphicsPrefs} from './graphics.js';
 import {Floodlights,TyreMarks} from './race-effects.js';
 import {WorldLite} from './world-lite.js';
 import {FramePacer,displayInterval} from './frame-pacer.js';
+// Reuse the interpolated road frame for both position and orientation.
+function place(position,frame,offset,height=0){
+  position.set(frame.x+frame.nx*offset,surfaceY(frame,offset)+height,frame.z+frame.nz*offset);
+}
 let shared,hdr;
 async function textures(software){
   if(!shared){
@@ -94,7 +99,7 @@ export class World{
     const fov=eye.fov+(cam.aspect<1?10:0);
     if(Math.abs(cam.fov-fov)>.18){cam.fov=fov;cam.updateProjectionMatrix();}
     const f=track.at(d.distance),ax=this.axle.group,cs=Math.cos(d.heading),sn=Math.sin(d.heading);
-    ax.position.set(...track.position(d.distance,d.offset));ax.rotation.set(Math.atan(f.grade*cs-f.bank*sn),-f.yaw-d.heading,-Math.atan(f.bank*cs+f.grade*sn),'YXZ');
+    place(ax.position,f,d.offset);ax.rotation.set(Math.atan(f.grade*cs-f.bank*sn),-f.yaw-d.heading,-Math.atan(f.bank*cs+f.grade*sn),'YXZ');
     this.axle.update(d);this.lights?.update(d.distance);this.marks.update(d);
     const viewingForward=cs>=0;
     this.game.ai.forEach((c,i)=>{
@@ -103,7 +108,7 @@ export class World{
       mesh.visible=ahead>(this.mirrors?-310:-8)&&ahead<530;
       if(mesh.visible){const station=c.renderDistance??c.distance,offset=c.renderOffset??c.offset;
         setCompound(mesh.userData.tyreAtlas,c.tyre,true);
-        const p=track.at(station);mesh.position.set(...track.position(station,offset));
+        const p=track.at(station);place(mesh.position,p,offset);
         const brakeDive=Math.min(.025,Math.max(-.035,(c.longitudinalG||0)*.009));
         const roll=Math.max(-.034,Math.min(.034,p.curvature*c.speed*c.speed*.0013));
         mesh.rotation.set(Math.atan(p.grade)+brakeDive,-p.yaw-(c.bodyYaw||0),-Math.atan(p.bank)+roll,'YXZ');}
@@ -115,7 +120,7 @@ export class World{
         this.lineStart=start;this.linePace??=new Float32Array(this.line.count);
         for(let i=0;i<this.line.count;i++){
           const station=start+i*6,p=track.at(station);
-          this.stamp.position.set(...track.position(station,p.line,.071));
+          place(this.stamp.position,p,p.line,.071);
           this.stamp.rotation.set(Math.atan(p.grade),-p.yaw,-Math.atan(p.bank),'YXZ');
           this.stamp.updateMatrix();this.line.setMatrixAt(i,this.stamp.matrix);
           this.linePace[i]=this.game.pace(station);
