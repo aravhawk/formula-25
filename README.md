@@ -1,8 +1,8 @@
 # Formula 25
 
-Drive Max Verstappen’s No. 1 Oracle Red Bull Racing RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 calendar. Standalone events and a saved drivers’ championship include 19 AI rivals and the six Sprint weekends.
+Race Max Verstappen’s No. 1 Oracle Red Bull Racing RB21 on all 24 circuits of the 2025 Formula 1 calendar. Drive from the cockpit in changing weather, fight 19 rivals across a championship with six Sprints, or beat your ghost and review the lap on telemetry.
 
-![Formula 25 garage artwork](public/assets/paddock-cover.webp)
+![Formula 25 garage artwork](public/assets/paddock-day.webp)
 
 ## Run locally
 
@@ -23,7 +23,7 @@ Import the GitHub repository as a new Vercel project. Use the repository root, t
 
 ## Autosave and recovery
 
-Choose **Resume race** in the garage to continue on the same device, browser profile and site. Qualifying, Sprint, first drive and championship sessions use the same save slot. Choose **Discard save** to clear the slot. Starting another drive asks before replacing it. **Save and return to garage** keeps the session. Resuming it in another tab transfers saving to that tab.
+Choose **Resume race** in the garage to continue on the same device, browser profile and site. Single races, qualifying, Sprints, time trials, first drive and championship sessions share one slot. Personal bests and championship scores are stored separately. Choose **Discard save** to clear the slot. Starting another drive asks before replacing it. **Save and return to garage** keeps the session. Resuming it in another tab transfers saving to that tab.
 
 While driving, the game requests an IndexedDB checkpoint every half second. It records all cars, track positions, speeds, gearing, tyre and suspension state, damage, pit progress, lap and sector clocks, race order, assists and practice prompts. It also records the cockpit view state and available tyre marks. Pause, page hide and exit request an immediate save with a synchronous local-storage backup. On return, the race clock continues from the saved time.
 
@@ -31,63 +31,135 @@ Sudden power loss can recover only the last committed checkpoint. A busy disk, b
 
 ## Driving
 
-The yellow dot on the map marks your car. Blue dots show rivals. A yellow arrow warns that a car is closing from that side. Red means there is overlap. With the racing line enabled, the top of the screen shows an estimated distance to braking and the target corner speed. The estimate follows the ideal line and does not account for damage or traffic. Sector splits show the difference from your previous best in the session.
+**First drive** teaches throttle, steering, braking and ERS in a solo session. For a race, the default is three laps at Melbourne. Hold the throttle on the grid, watch the five lights and brake for traffic as you approach Turn 1. For a wet night race, choose Singapore and Heavy rain. For a tyre strategy challenge, try Clearing over half distance.
 
-Keyboard and touch steering build more gradually at high speed. Lifting the throttle adds rear-axle engine braking. Energy recovery fades at low speed. The frame readout is available in Settings.
+### Driver settings
 
-Choose **First drive** for a guided solo run. The engineer follows your inputs through throttle, steering, braking and ERS deployment. You can replay it from the garage. Choose a venue and race distance. Start a Grand Prix from Verstappen’s 2025 grid slot or take a flying qualifying lap against the other drivers’ best recorded 2025 qualifying times. Sprint events use the 2025 Sprint grid. Championship progress saves after each classified race.
+Choose a driving preset in **Settings**. Adjusting an individual control can change the selection to Custom.
 
-- W/A/S/D or arrows operate the pedals and steering.
-- Q and E shift down and up. Paddle input selects manual mode. The pause menu can restore automatic shifting. At a standstill, R switches between reverse and first. Reverse is also available in the pause menu or by downshifting from first at a stop.
-- Hold Shift to deploy ERS. Braking recovers energy.
-- Hold Space for DRS. Enter an observed DRS zone within a second of another car from lap two. Qualifying allows free use within zones.
-- B calls or cancels a pit stop. T selects the next compound. Pit entry, service and release are automatic once called.
-- Full-distance Grands Prix require two dry tyre compounds. Monaco also requires two stops. The game applies a 30-second penalty for a missed requirement.
-- Settings has traction control (Full, Medium, Off), anti-lock brakes and steering assist. With traction control off, too much throttle in a low gear spins the car. Lift and steer into the slide to catch it. With anti-lock off, a locked front axle will not turn.
-- L toggles the racing line. F toggles fullscreen. Esc pauses. Touch is supported. The Controls screen lists every binding, and H shows them in the cockpit. Menus respond to arrows, Enter and Esc.
-- Xbox and PlayStation controllers work over Bluetooth or USB. Pair the controller with the computer, then press any button in the game. Triggers are the pedals and the left stick steers. A (✕) deploys ERS, B (○) opens DRS, X (□) calls the pit and Y (△) picks tyres. The bumpers shift, D-pad up toggles the racing line and D-pad down selects reverse. Menu (Options) pauses and View (Create) shows the controls. Four vibration levels—Strong (default), Standard, Light and Off—shape engine, shifts, braking, cornering, slides, kerbs, surfaces and impacts; Xbox controllers in Chrome or Edge on Windows also rumble in the triggers. DualSense controllers also get adaptive triggers over USB or Bluetooth in Chrome or Edge: open Settings, choose Connect under Controller and pick the controller once. Both triggers push back from the first touch and build towards the end of travel. L2 gets heavier with speed and braking load and judders when a tyre locks, and R2 stiffens with engine load and buzzes on wheelspin, the rev limiter and gear changes. Test triggers in Settings lets you feel them outside a race. Adaptive triggers can be switched off in Settings. Fullscreen needs the keyboard or the Settings screen.
+| Preset | Steering and pedals | Gearbox and launch | Racing line |
+| --- | --- | --- | --- |
+| Guided | Steering assist, corner braking assist, ABS, full traction control | Automatic | On |
+| Sport (default) | Steering assist, ABS, medium traction control | Automatic | On |
+| Simulation | Direct steering, driver controls all braking and traction | Manual gears and clutch start | Off |
+
+Guided still leaves you responsible for traffic, the throttle and steering. On a keyboard, use short taps at speed and hold through tight corners. Steering assistance fades when you release the keys. With assists off, brake firmly in a straight line, ease the pedal as the car slows and wind the steering off as you add power. Overloading the front tyres can lock them and leave flat spots. Too much power in a low gear can spin the rear wheels. Short-shift and squeeze the throttle more gradually on a wet exit.
+
+With **Clutch** starts, hold the clutch to arm the lights and feed in throttle. Aim for about 9,500 rpm. A digital pedal holds launch revs for you. Release the clutch when all five lights go out. Releasing under power during the lights adds five seconds. The same button operates DRS once the clutch is released.
+
+All views stay in the cockpit. The **Field of view** setting changes the vertical lens angle (53°, 59° or 66°). Head motion follows load transfer, suspension travel and turn-in. Device reduced-motion preferences take precedence. Choose a solid halo pillar for the full frame or the translucent centre for better visibility on one screen.
+
+### Controls
+
+| Action | Keyboard | Xbox / PlayStation |
+| --- | --- | --- |
+| Throttle, brake, steer | W, S, A / D or arrows | RT / R2, LT / L2, left stick |
+| ERS overtake | Hold Shift | Hold A / ✕ |
+| Start clutch or DRS | Hold Space | Hold B / ○ |
+| Shift down, up | Q, E | LB / L1, RB / R1 |
+| More rear, more front brake bias | Comma, period | D-pad left cycles bias outside time trials |
+| Call or cancel pit stop, cycle next tyres | B, T | X / □, Y / △ |
+| Reverse or first at a standstill | R | D-pad down |
+| Racing line, cycle HUD | L, V | D-pad up, right |
+| Cycle steering wheel display | M | Press left stick |
+| Magnify both mirrors | Hold C | Hold right stick |
+| Restart time trial | Y | D-pad left |
+| Show control guide, pause | H, Esc | View / Create, Menu / Options |
+| Fullscreen | F | Open Settings |
+
+Using a paddle switches to manual shifting. Restore automatic shifting from pause. To navigate menus use the arrows, Enter and Esc or the controller. In the garage Q and E switch screens. Open Controls for input diagrams and wheel assignments.
+
+**Touch.** Slide across the steering arrows to turn, including through centre without lifting. A tap gives full pedal pressure. Slide up to ease off, then back down to press harder. Hold Clutch with your left thumb for a manual start. Manual gears add shift buttons. Tap the steering wheel display to change its page. Hold the mirror button to check behind. Pit calls, tyres, bias and reverse are available from pause.
+
+**Controllers.** Pair by Bluetooth or USB and press a button in the game. Vibration has Strong, Standard, Light and Off settings. Effects include engine load, shifts, braking, slides, kerbs and impacts. Trigger support depends on the controller, operating system and browser. For DualSense adaptive triggers in a browser with WebHID, choose **Settings → Controller → Connect**, select the controller and use **Test triggers**. Brake resistance rises under load and pulses on lock-up. Throttle feedback includes wheelspin, shifts and the limiter.
+
+**Wheel and pedals.** If your hardware appears through the browser’s [Gamepad API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/getGamepads), open **Settings → Wheel & pedals**. Press a button on each unit and fully cycle both pedals before recording the centre. Follow the prompts with a mouse or keyboard. Each side of the rim has a separate endpoint. For a match to the cockpit animation, record 110° either side of centre and turn steering assist off. This also gives you a fixed steering ratio at every speed.
+
+Check the live steering, throttle and brake bars. Select a function, then press a paddle or button to assign it. The game recognises inverted, shared and separate pedal axes, including pedals on a second device. Save the calibration, then use **Controls → Wheel** to review the bindings. Calibration stays in this browser. Disconnecting the wheel or pedals pauses the race. Browser support varies and the game does not send steering force feedback to the wheel.
+
+### Audio
+
+Open **Audio mix** in Settings or from pause. Change the master level, engine and gearbox, rivals, road and weather or menu sounds. Use the sliders, arrow keys or D-pad. **Preview** in the garage simulates a pass using the selected circuit’s recorded speeds. Once you have driven for a few seconds, Preview from pause plays back up to eight seconds of your own drive without advancing the race. Levels are saved as you change them.
+
+The onboard audio is synthesised. Two pressure waveforms model the intake and exhaust of a six-cylinder engine. Listen for the rev blip on downshifts, the turbo when you lift, spray and tyre scrub, a rival drawing alongside and the sound reflecting back from the Monaco tunnel walls.
+
+### Reading the cockpit
+
+- The wheel cycles between driving data, four tyre readings and strategy. The three HUD levels are Full, Compact and Wheel only. The last leaves the wheel, start lights, radio and touch controls available.
+- The map marks your car with a red arrow, rivals in team colours, sector lines in yellow and dry DRS zones in green. Side arrows turn yellow as a rival closes and red when you overlap. Hold the mirror control to see the gap behind.
+- The coloured line and braking cue account for the car setup, fuel, track conditions, tyre wear, damage and dirty air. Leave space around slower cars. Pause for four tyre and brake temperatures, remaining tyre life, wing condition, fuel, charge, sector times and pit advice.
+- Braking and lifting recover energy. Use ERS on exits and straights. The simulation allows 4 MJ of deployment and 2 MJ of recovery per lap, with a 120 kW motor. In a dry race, cross the [detection point](scripts/drs.md) within one second of the car ahead to earn DRS from lap two. A single reading can unlock two straights. Watch the wheel for the distance to activation and listen for the tone, then hold DRS. Braking closes the flap. Flying laps allow free use in dry zones.
+- A yellow signal warns of a slow car ahead. Leave room and slow down. Green marks a clear track. A blue signal asks you to let a faster car lap you. Repeated unexcused cuts add five seconds on the fourth infringement and every third one thereafter.
+
+### Race weekend and strategy
+
+Choose a **Single race** or a saved **Championship**. Pick one lap, three laps, half distance or full distance. Rivals have Club, Race and Expert pace settings. The six Sprint weekends have separate grids and scores. Championship ties use countback on Grand Prix results.
+
+Use the recorded grid or select **Qualify**. The fastest simulated rival sets the P1 target. The wheel and HUD compare your time with that target at the same point on the circuit. A negative gap means you are ahead. Check your three sector gaps after the lap and choose **Another lap** to try again. Your best valid attempt in that session sets your grid position. With no valid time you can retry or start at the back.
+
+**Car setup** lets you choose starting tyres, front brake bias and a low-drag, balanced or high-downforce wing. Qualifying uses soft tyres in the dry and the recommended treaded tyre in rain. Your selected race tyres are kept for the grid.
+
+- Soft, medium and hard slicks trade peak grip for longevity. Use intermediates in light rain and full wets in heavy rain. In Clearing, the rain eases, the racing line dries first and the edges stay slippery longer. The engineer estimates when slicks will be faster. DRS returns when the track dries.
+- Select the next compound, then call the pit before the entry. A late call rolls to the next lap when possible. Entry, the 80 km/h limiter, tyre changes, wing repairs and release into traffic are automatic. Manual shifting resumes after service. The suggested window changes with tyre wear, damage, weather and the compound selected for the next stint.
+- Full Grands Prix require a compound change if you run only slicks. Full Monaco races also require two stops. The game adds 30 seconds at classification for an unmet strategy requirement.
+- Open **Race timing** from pause or the results. Compare gaps to the leader, intervals to the car ahead, places gained, tyre age in laps, stops and best times. Select any driver for their lap history, then a lap to compare sectors. Purple marks the fastest lap in the field. A cut lap still counts toward race distance but cannot set the fastest time.
+
+### Time trial and replay
+
+**Time trial** starts on a flying lap. Keep at least one tyre on track, avoid the barriers and stay in forward gear. Your fastest clean lap at each circuit in each weather setting becomes a local ghost. The delta compares the same point on the road. Tyres, setup and assists share that record.
+
+Open **Instant replay** or **Lap replay** from pause or **Watch replay** after a finish. The rolling buffer holds 20 seconds of racing or up to four minutes in qualifying and time trials. It starts fresh after reloading a save. Space plays or pauses, left and right jump one second, Shift with an arrow steps one frame, and Esc returns. The speed button cycles 1×, ½× and ¼×.
+
+Open **Telemetry** with T, X / □ or the graph button. Drag through the trace to examine speed, throttle, brake and sector transitions. The blue speed trace compares the same distance on the P1 target lap in qualifying or your previous best in time trial. Replaying leaves the live race and its clock untouched.
 
 ## Build and test the source
 
-Use Node.js 22.12 or newer. Run these commands in the source directory.
+Use Node.js 24 LTS and pnpm 11. Run these commands in the source directory.
 
     pnpm install --frozen-lockfile
+    pnpm run typecheck
     pnpm test
     pnpm run build
     pnpm start
 
 The production preview listens on port 4173. The build in `dist` can also be served with `python3 -m http.server 8080 --directory dist`. The build writes `sw.js`, which caches every file for offline play.
 
+Run `pnpm run simulate` for full-length races at all 24 circuits. The reference driver uses DRS and ERS. Add `--passive` to leave both off. For a shorter run, `pnpm run simulate --laps 3 --weather clearing 8 18 21` checks three rounds as the track dries. The script runs the simulation without graphics or browser saves and checks classification and sector timing for the whole field.
+
 ## Data and simulation
 
 ### Circuits and opponents
 
-The racing line, elevation, sector splits and observed DRS usage follow 2025 OpenF1 sessions. Baku and Las Vegas use practice data. The recorded lines are aligned to geographic circuit maps, with the driven path taking precedence where the layout diverges. AI pace follows the recorded speed trace. Calendar, grid and qualifying data come from Jolpica. Miami’s qualifying times use OpenF1’s Q1–Q3 session results because Jolpica omits those times. [OpenF1](https://openf1.org/) · [Jolpica](https://api.jolpi.ca/ergast/f1/2025.json)
+The racing line, elevation, sector splits and observed DRS usage follow 2025 OpenF1 sessions. Baku and Las Vegas use practice data. The recorded lines are aligned to geographic circuit maps, with the driven path taking precedence where the layout diverges. The pace model uses the recorded speed trace, curvature, elevation and an estimate of available grip. Qualifying preserves recorded rival gaps relative to the fastest time and scales the field to weather, difficulty and the simulated car. Calendar, grid and qualifying data come from Jolpica. Miami’s qualifying times use OpenF1’s Q1–Q3 session results because Jolpica omits those times. [OpenF1](https://openf1.org/) · [Jolpica](https://api.jolpi.ca/ergast/f1/2025.json)
 
 Each venue has a terrain grid, a georeferenced 2025 Sentinel-2 mosaic and nearby OpenStreetMap building footprints. Building heights depend on map coverage. Road widths, roofs, facades, grandstands and kerbs are reconstructed. [Geographic data and imagery credits](public/licenses/landscape.txt)
 
+The original trackside models draw on architectural references for the [Austin observation tower](https://www.mirorivera.com/observation-tower), [Las Vegas Sphere](https://www.severud.com/icons/sphere/) and [Yas Marina hotel](https://www.dewan-architects.com/projects/w-abu-dhabi-yas-island/).
+
 ### RB21 and race rules
 
-The 120 Hz simulation resolves braking, traction and cornering at four contact patches, with four tyre-force substeps per tick. Gear spacing follows measured engine RPM and road speed. Each wheel samples surface grip, rolling resistance and temperature. Swept contact checks account for the chassis angle at the rails. Impacts affect aero efficiency and pit service time. Vehicle forces, battery capacity, pit paths and opponent behavior are gameplay approximations. [RB21 reference specifications](https://global.honda/en/F1/machine/2025_RedBullRB21/)
+The 120 Hz simulation resolves braking, traction and cornering at four contact patches, with four tyre-force substeps per tick. Gear spacing follows measured engine RPM and road speed. Each wheel samples surface grip, water, rolling resistance, heat and wear. Tyre slip and load transfer share a friction budget between cornering and longitudinal force. Engine speed follows both driven wheels. Fuel burn changes mass, while wing settings, DRS, slipstream and wake affect drag and downforce. Swept contact checks account for the chassis angle at the rails. Impacts affect aero efficiency and pit service time. Vehicle forces, battery capacity, pit paths and opponent behavior are gameplay approximations. [RB21 reference specifications](https://global.honda/en/F1/machine/2025_RedBullRB21/)
 
-Races run in dry conditions. Qualifying compares the player's elapsed time to Verstappen's reference lap at the same station. Championship standings combine Grand Prix and Sprint points, with countback on Grand Prix results.
+The steering model uses Ackermann geometry. The inside front wheel takes a tighter angle, and each wheel turns at its own speed. Lock-ups can make flat spots that vibrate through the suspension until the next tyre change. The setup approximates the car using public specifications and racing data. [2025 technical regulations](https://www.fia.com/system/files/documents/fia_2025_formula_1_technical_regulations_-_issue_02_-_2025-02-26.pdf) · [Brembo braking data](https://www.brembo.com/en/motorsport/formula1/2025-numbers)
+
+The player car has the detailed physics model. AI cars follow a speed and lane model with braking, slipstream, overtaking, flag and pit decisions. Race rules are simplified. The simulation uses a shared pit layout, an automatic fuel reserve and a weather timeline scaled to event length.
 
 ### Graphics
 
-The game renders with WebGL 2. A lightweight Canvas view takes over when WebGL 2 cannot start or keeps losing its context. The 3D scene uses environment lighting, local shadow maps and rear-facing scene capture. Adaptive resolution targets an 8.33 ms frame on high-refresh displays. The HUD reports average presented fps and the 95th-percentile frame interval.
+The game renders with WebGL 2. A lightweight Canvas view takes over when WebGL 2 cannot start or keeps losing its context. The 3D scene uses environment lighting, local shadows, a rear scene capture for the mirrors, wet reflections, spray, visor droplets and trackside floodlights. Quality settings adjust resolution and effects. The cockpit combines rendered geometry with shaded artwork and live instruments. Adaptive resolution targets an 8.33 ms frame on high-refresh displays. The HUD reports average presented fps and the 95th-percentile frame interval.
 
 ## Project layout
 
 | Directory | Contents |
 | --- | --- |
-| `src/` | Simulation, rendering, input and menus |
+| `src/` | Strict TypeScript for the simulation, rendering, input and menus |
 | `public/season/` | Event grids, circuits, reference laps and mapped buildings |
-| `public/assets/` | Cockpit artwork, fonts, textures and environment maps |
+| `public/assets/` | Cockpit and garage artwork, flags, fonts, textures and environment maps |
 | `scripts/` | Optional data generation and local release launchers |
 | `test/` | Regression tests and the reference driver |
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development and bug reporting. Project code uses the [MIT license](LICENSE). Fonts, maps, datasets and third-party assets have their own [notices](public/licenses), including [circuit-specific imagery credits](public/licenses/landscape.txt).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and bug reporting. Project code uses the [MIT license](LICENSE). Fonts, maps, datasets and third-party assets have their own [notices](public/licenses), including [circuit-specific imagery credits](public/licenses/landscape.txt). See also the [flag-icons license](public/assets/flags/LICENSE.txt), [Saira license](public/assets/saira-OFL.txt) and [garage artwork notes and generation prompts](scripts/artwork.md).
 
 Formula 25 is an independent fan project. Formula 1, team and driver marks belong to their respective owners.

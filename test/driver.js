@@ -1,6 +1,6 @@
-import {clamp} from '../src/data.js';
-import {steerLock,wrap} from '../src/physics.js';
-import {lineCurvature} from '../src/pace.js';
+import {clamp} from '../src/data.ts';
+import {steerLock,wrap} from '../src/physics.ts';
+import {lineCurvature} from '../src/pace.ts';
 const WHEELBASE=3.58,bends=new WeakMap(),stuck=new WeakMap();
 // A reference driver for the tests. It follows the racing line and brakes to the pace envelope.
 export function control(g,{skill=1,preview=.32,lead=.10,ff=0,brakeGain=2.5,speedLook=.23}={}){
@@ -12,7 +12,7 @@ export function control(g,{skill=1,preview=.32,lead=.10,ff=0,brakeGain=2.5,speed
     if(d.reverse){
       jam.backing++;
       if(jam.backing>300||(jam.backing>90&&Math.abs(d.heading)<.25)){if(v>.6)return {steer:0,throttle:0,brake:1};d.toggleReverse();jam.backing=0;jam.still=0;}
-      else return {steer:clamp(-2*d.heading,-1,1),throttle:1,brake:0};
+      else return {steer:clamp(2*d.heading,-1,1),throttle:1,brake:0};
     }else if(v<.4){if(++jam.still>150&&d.toggleReverse()){jam.still=0;jam.backing=1;}}
     else jam.still=0;
   }

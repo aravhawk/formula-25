@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,setupCircuit,STEP} from '../src/racing.js';
-import {contain,resolveField,wallLimits} from '../src/contact.js';
-import {SceneSolids} from '../src/solids.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
+import {contain,resolveField,wallLimits} from '../src/contact.ts';
+import {SceneSolids} from '../src/solids.ts';
 
 const load=n=>JSON.parse(readFileSync(new URL('../public/season/'+n+'.json',import.meta.url)));
 const events=load('calendar');
@@ -77,7 +77,7 @@ test('A car cannot cross a thin fixed obstacle between samples',()=>{
   assert(solids.resolve(g.track,p));assert(p.distance<s-2.5);assert(p.speed<6);
 });
 test('The introductory run advances from actual vehicle inputs and works in automatic gears',async()=>{
-  const {FirstDrive}=await import('../src/first-drive.js'),{FlyingLap}=await import('../src/racing.js');
+  const {FirstDrive}=await import('../src/first-drive.ts'),{FlyingLap}=await import('../src/racing.ts');
   const {track,event}=race(),g=new FlyingLap(track,event),d=g.player,lesson=new FirstDrive();
   d.speed=0;d.gear=1;
   function drive(input,frames){for(let i=0;i<frames;i++){g.tick(STEP,input);lesson.update(d,input);}}
@@ -138,4 +138,22 @@ test('A rival brakes before a sideways car moving back onto its line',()=>{
   const g=race(11),p=place(g.player,540,-5,28),ai=place(g.ai[0],510,-2,49);
   Object.assign(p,{heading:.2,bodyYaw:.8});ai.targetLane=-3;
   g.players=[ai,p];g.ai=[ai];g.decide();assert(ai.targetSpeed<38);
+});
+test('An overlap from behind reserves room on either side through the timing line',()=>{
+  for(const side of [-1,1]){
+    const g=race(),p=place(g.player,g.track.length-1,0,54),ai=place(g.ai[0],1,side*2.3,51);
+    g.players=[ai,p];g.ai=[ai];
+    p.heading=side*.05;g.decide();
+    assert(side*ai.targetLane>3,'anticipate the car moving across');
+    assert(Math.abs(ai.targetLane)<g.track.width-1);
+  }
+});
+test('A trailing rival lifts when a narrowing gap will not fit another car',()=>{
+  for(const side of [-1,1]){
+    const g=race(),edge=g.track.width-1.28;
+    const p=place(g.player,211,side*(edge-2.2),37),ai=place(g.ai[0],209,side*edge,39);
+    g.players=[ai,p];g.ai=[ai];g.decide();
+    assert(ai.targetSpeed<p.speed);
+    assert(Math.abs(ai.targetLane)<=edge);
+  }
 });

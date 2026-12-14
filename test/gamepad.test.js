@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {activePad,padFamily,padLabels,readPad,rumble,stick} from '../src/gamepad.js';
+import {activePad,padFamily,padLabels,readPad,rumble,stick} from '../src/gamepad.ts';
 const pad=({id='Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)',mapping='standard',index=0,buttons=17,axes=[0,0,0,0],down={}}={})=>({
   id,mapping,index,connected:true,axes,buttons:Array.from({length:buttons},(_,i)=>({pressed:(down[i]||0)>.5,value:down[i]||0}))
 });

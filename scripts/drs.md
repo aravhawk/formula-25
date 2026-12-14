@@ -1,0 +1,34 @@
+# DRS detection points
+
+The green zones in the game follow wing use in the recorded laps. They start at the observed opening point and end at the observed closing point, which can differ from the official zone limits.
+
+The detection loops are separate. I matched the corner sequences and approximate offsets in the FIA diagrams below to curvature peaks and speed minima on the game's evenly spaced centreline. The distances in [drs.ts](../src/drs.ts) run from the control line in metres **after** resampling. Each row follows the activation zones in ascending distance. Two identical entries indicate one reading for two zones. A detector near the end of a lap can serve a straight on the next lap.
+
+These are estimates for the game's roads. Some diagrams come from earlier editions of the same circuit. The one-second check uses interpolated crossing times. The opening and closing times and the aero balance change are simulation parameters.
+
+| Round | Circuit | Detection landmarks | FIA reference |
+| --- | --- | --- | --- |
+| 1 | Melbourne | Turns 6 and 13 each serve two straights, with the latter crossing the lap boundary. | [2025 map](https://www.fia.com/system/files/decision-document/2025_australian_grand_prix_-_event_notes_-_circuit_map_pit_lane_and_quarantine_zone.pdf) |
+| 2 | Shanghai | Turns 12 and 16. | [2024 map](https://www.fia.com/sites/default/files/decision-document/2024%20Chinese%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map%2C%20Pit%20Lane%20Drawing%20and%20Red%20Zone.pdf) |
+| 3 | Suzuka | Before the final chicane at turn 16. | [2025 map](https://www.fia.com/system/files/decision-document/2025_japanese_grand_prix_-_event_notes_-_circuit_map_pit_lane_quarantine_and_red_zone.pdf) · [2022 detail](https://www.fia.com/sites/default/files/decision-document/2022%20Japanese%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map%20v2.pdf) |
+| 4 | Sakhir | Approaches to turns 1, 9 and 14. | [2025 map](https://www.fia.com/system/files/decision-document/2025_bahrain_grand_prix_-_event_notes_-_circuit_map_v4.pdf) |
+| 5 | Jeddah | Near turns 17, 22 and 27. | [2025 map](https://www.fia.com/system/files/decision-document/2025_saudi_arabian_grand_prix_-_event_notes_-_circuit_map_pit_lane_and_quarantine_zone.pdf) |
+| 6 | Miami | Exits of turns 8, 16 and 17. | [2025 map](https://www.fia.com/system/files/decision-document/2025_miami_grand_prix_-_event_notes_-_circuit_map_pit_lane_quarantine_zone_emergency_exits_and_red_zones_.pdf) · [2024 detail](https://www.fia.com/sites/default/files/decision-document/2024%20Miami%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map%2C%20Pit%20Lane%20Drawing%20and%20Red%20Zone.pdf) |
+| 7 | Imola | On approach to turn 17. | [2025 map](https://www.fia.com/system/files/decision-document/2025_emilia_romagna_grand_prix_-_race_director_event_notes_-_circuit_map_pit_lane_emergency_exits_quarantine_zone_and_red_zones.pdf) |
+| 8 | Monaco | After turn 16. | [2025 map](https://www.fia.com/system/files/decision-document/2025_monaco_grand_prix_-_race_directors_event_notes_-_circuit_map_pit_lane_map_ers_battery_containment_area_red_zones.pdf) |
+| 9 | Barcelona | Approach to turn 9 and the first safety car line. | [2025 map](https://www.fia.com/system/files/decision-document/2025_spanish_grand_prix_-_race_director_event_notes_-_circuit_map_pit_lane_quarantine_zone_and_red_zones.pdf) |
+| 10 | Montréal | After turns 5 and 9. The second reading includes the pit straight. | [2025 map](https://www.fia.com/system/files/decision-document/2025_canadian_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exits_map_ers_battery_containment_area_red_zones.pdf) |
+| 11 | Spielberg | Before turns 1, 3 and 10. | [2025 map](https://www.fia.com/system/files/decision-document/2025_spielberg_event_-_circuit_map_-_spielberg_2025_0.pdf) |
+| 12 | Silverstone | Turn 3 approach and turn 11. | [2025 map](https://www.fia.com/system/files/decision-document/2025_british_grand_prix_-_event_notes_-_circuit_map_v2.pdf) |
+| 13 | Spa | Before Eau Rouge and the Bus Stop. | [2025 map](https://www.fia.com/system/files/decision-document/2025_belgian_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exits_quarantine_zone_and_red_zones.pdf) |
+| 14 | Budapest | Turn 14 serves the main straight and the run to turn 2. | [2025 map](https://www.fia.com/system/files/decision-document/2025_hungarian_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exits_map_quarantine_zone_and_red_zones.pdf) |
+| 15 | Zandvoort | At turn 10 entry and after turn 12. | [2023 map](https://www.fia.com/sites/default/files/decision-document/2023%20Dutch%20Grand%20Prix%20-%20Event%20Notes%20-%20Circuit%20Map%20and%20Red%20Zone.pdf) |
+| 16 | Monza | The exits of Parabolica and Lesmo 2 use readings near turns 11 and 7. | [2025 map](https://www.fia.com/system/files/decision-document/2025_italian_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exit_map_quarantine_zone_and_red_zones.pdf) |
+| 17 | Baku | Approach to turn 2 and through turn 20. | [2025 map](https://www.fia.com/system/files/decision-document/2025_azerbaijan_grand_prix_-_event_notes_-_circuit_map_pit_lane_quarantine_zone_and_red_zone.pdf) |
+| 18 | Singapore | Turns 4, 13 and 17. The middle reading covers two straights. | [2025 map](https://www.fia.com/system/files/decision-document/2025_singapore_grand_prix_-_event_notes_-_circuit_map_pit_lane_emergency_exits_map_and_quarantine_zone.pdf) |
+| 19 | Austin | Exits of turns 10 and 18. | [2025 map](https://www.fia.com/system/files/decision-document/2025_united_states_grand_prix_-_event_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_quarantine_zone_map_red_zones_map.pdf) |
+| 20 | Mexico City | After turns 9 and 15. The stadium exit also sets the second zone after the line. | [2025 map](https://www.fia.com/system/files/decision-document/2025_mexico_city_grand_prix_-_event_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_and_quarantine_zone_area.pdf) |
+| 21 | Interlagos | Senna S and the uphill run from turn 13. | [2025 event preview](https://www.fia.com/system/files/decision-document/2025_sao_paulo_grand_prix_-_event_notes_-_pirelli_preview.pdf) |
+| 22 | Las Vegas | After turn 2 and on the Strip. | [2025 map](https://www.fia.com/system/files/decision-document/2025_las_vegas_grand_prix_-_event_notes_-_circuit_map_v2_pit_lane_drawing_emergency_map_exits_quarantine_zone_and_red_zones.pdf) |
+| 23 | Lusail | After turn 15. | [2025 map](https://www.fia.com/system/files/decision-document/2025_qatar_grand_prix_-_event_notes_-_circuit_map._pit_lane_drawing_emergency_exits_map_ers_battery_containment_area_red_zones_map.pdf) |
+| 24 | Yas Marina | Before turn 5 and after turn 7. | [2025 map](https://www.fia.com/system/files/decision-document/2025_abu_dhabi_grand_prix_-_event_notes_-_circuit_map_pit_lane_drawing_emergency_exits_map_quarantine_zone_and_red_zones.pdf) |

@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,STEP,qualifyingSlot,setupCircuit} from '../src/racing.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,STEP,qualifyingSlot,setupCircuit} from '../src/racing.ts';
 import {control} from './driver.js';
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const events=json('calendar');
@@ -17,7 +17,10 @@ test('Season has 24 different 2025 tracks and complete rosters',()=>{
 });
 for(const e of events)test('Classified race at '+e.city,()=>{
  const g=create(e);for(let i=0;i<STEP**-1*350&&g.state!=='finished';i++)g.tick(STEP,control(g));
- assert.equal(g.state,'finished');g.settle();assert(g.ai.every(c=>c.finishTime!==null));
+ assert.equal(g.state,'finished');
+ const flag=()=>[g.raceTime,g.clock,g.player.distance,g.player.offset,g.player.speed,g.player.damage,g.message];
+ const before=flag();g.settle();assert(g.ai.every(c=>c.finishTime!==null));
+ assert.deepEqual(flag(),before,'classifying the field should preserve the player at the flag');
  const results=g.classification();assert.equal(results.length,20);assert.equal(results.reduce((s,c)=>s+c.points,0),101);
  assert.equal(g.player.completed,1);assert(g.player.lapTimes[0]>50);
 });
@@ -54,12 +57,12 @@ test('Every venue ranks a qualifying lap against timed rivals, including Miami',
  assert.equal(qualifyingSlot(grid,{VER:86.204},90),null);
 });
 test('A solo flying lap produces one valid qualifying time',async()=>{
- const {FlyingLap}=await import('../src/racing.js');const prep=create(events[11]);const g=new FlyingLap(prep.track,prep.event);
+ const {FlyingLap}=await import('../src/racing.ts');const prep=create(events[11]);const g=new FlyingLap(prep.track,prep.event);
  for(let i=0;i<25000&&g.state!=='finished';i++)g.tick(STEP,control(g));
  assert.equal(g.player.lapTimes.length,1);assert.equal(g.state,'finished');assert.equal(g.ai.length,0);
 });
 test('Championship awards points across rounds and breaks ties by countback',async()=>{
- const {championshipTable}=await import('../src/championship.js');
+ const {championshipTable}=await import('../src/championship.ts');
  const race=(points,pos)=>({rows:[{id:'YOU',name:'You',team:'red_bull',points:points[0],position:pos[0]},
    {id:'NOR',name:'Lando Norris',team:'mclaren',points:points[1],position:pos[1]}]});
  const rows=championshipTable([race([25,18],[1,2]),race([8,15],[6,3])]);
