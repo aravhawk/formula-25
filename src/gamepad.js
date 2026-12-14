@@ -1,8 +1,9 @@
 // Xbox and PlayStation pads on any slot, read in the standard layout whatever the browser reports.
 import {dualsense} from './dualsense.js';
+import {assignedWheel,controllers} from './wheel-input.js';
 const names={
-  xbox:{south:'A',east:'B',west:'X',north:'Y',l1:'LB',r1:'RB',l2:'LT',r2:'RT',select:'View',start:'Menu',stick:'L stick',dpad:'D-pad',up:'D-pad ↑',down:'D-pad ↓'},
-  ps:{south:'✕',east:'○',west:'□',north:'△',l1:'L1',r1:'R1',l2:'L2',r2:'R2',select:'Create',start:'Options',stick:'L stick',dpad:'D-pad',up:'D-pad ↑',down:'D-pad ↓'}
+  xbox:{l3:'LS',r3:'RS',south:'A',east:'B',west:'X',north:'Y',l1:'LB',r1:'RB',l2:'LT',r2:'RT',select:'View',start:'Menu',stick:'L stick',dpad:'D-pad',up:'D-pad ↑',down:'D-pad ↓',right:'D-pad →',left:'D-pad ←'},
+  ps:{l3:'L3',r3:'R3',south:'✕',east:'○',west:'□',north:'△',l1:'L1',r1:'R1',l2:'L2',r2:'R2',select:'Create',start:'Options',stick:'L stick',dpad:'D-pad',up:'D-pad ↑',down:'D-pad ↓',right:'D-pad →',left:'D-pad ←'}
 };
 export const padFamily=id=>/054c|sony|dualsense|dualshock|playstation/i.test(id)?'ps':'xbox';
 export const padLabels=family=>names[family]||names.xbox;
@@ -35,14 +36,16 @@ export function readPad(pad,moved=new Set()){
   }
   return {pad,family,buttons,x:axes[0]||0,y:axes[1]||0};
 }
-const listed=()=>{try{return [...(navigator.getGamepads?.()||[])];}catch{return [];}};
 const seen=new Map();let slot=-1,shaking=false;
 globalThis.addEventListener?.('gamepaddisconnected',event=>seen.delete(event.gamepad.index));
 // The pad in use: keep the current one until another is pressed while it sits idle.
-export function activePad(pads=listed()){
+export function activePad(pads=controllers()){
   let first=null,held=null,busy=null;
   for(const pad of pads){
     if(!pad||pad.connected===false||pad.buttons.length<4||pad.axes.length<2)continue;
+    // A released wheel pedal often reads ±1. Interpreting it as the
+    // left stick would scroll the garage before the driver can calibrate.
+    if(assignedWheel(pad)||pad.mapping!=='standard'&&/wheel|pedals?|fanatec|G(?:25|27|29|920|923)\b|T(?:150|248|300|500)\b/i.test(pad.id))continue;
     if(!seen.has(pad.index))seen.set(pad.index,new Set());
     const state=readPad(pad,seen.get(pad.index));
     state.busy=state.buttons.some(v=>v>.5)||Math.abs(state.x)>.5||Math.abs(state.y)>.5;

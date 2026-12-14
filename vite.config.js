@@ -18,9 +18,9 @@ self.addEventListener('fetch',event=>{
 });
 `;
 const offline=()=>({name:'offline',apply:'build',enforce:'post',generateBundle(_,bundle){
-  const hashed=Object.keys(bundle).filter(name=>name!=='index.html');
+  const hashed=Object.keys(bundle).filter(name=>name!=='index.html').sort();
   const files=readdirSync('public',{recursive:true,withFileTypes:true}).filter(entry=>entry.isFile()).map(entry=>(entry.parentPath+'/'+entry.name).replaceAll('\\','/').replace(/^public\//,'')).sort();
-  const hash=createHash('sha256');
+  const hash=createHash('sha256').update(bundle['index.html'].source);
   for(const name of hashed)hash.update(name);
   for(const name of files)hash.update(name).update(readFileSync('public/'+name));
   this.emitFile({type:'asset',fileName:'sw.js',source:worker('formula25-'+hash.digest('hex').slice(0,12),hashed,files)});
@@ -28,5 +28,8 @@ const offline=()=>({name:'offline',apply:'build',enforce:'post',generateBundle(_
 export default defineConfig({
   plugins:[offline()],
   preview:{allowedHosts:['.preview.devinapps.com']},
-  build:{rollupOptions:{output:{manualChunks(id){if(id.includes('/node_modules/three/'))return 'three';}}}}
+  build:{rollupOptions:{output:{manualChunks(id){
+    if(id.endsWith('/three/build/three.core.js'))return 'three-core';
+    if(id.includes('/node_modules/three/'))return 'three';
+  }}}}
 });

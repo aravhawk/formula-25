@@ -1,15 +1,27 @@
+import {pitBrake,pitCall,pitSideOverlap,pitSpeed,pitStep,scheduledStop,PIT_ENTRY,PIT_EXIT,mergeLane} from './pit-lane.js';
 import {contain,resolveField} from './contact.js';
 import {Drive} from './physics.js';
 import {RB21,DRIVER,clamp,mod,points} from './data.js';
-import {paceProfile} from './pace.js';
+import {clearingPlan,changingPace,updateWeather} from './weather.js';
+import {tyreMargin} from './tyres.js';
+import {paceProfile,flyingEntry,cornerMargin} from './pace.js';
+import {conditions,compounds,paceCar,setupFor,treaded} from './setup.js';
+import {startFuel} from './power-unit.js';
+import {recordCrossing,recordSectors,interval,runningOrder} from './timing.js';
+import {detectorLoops,inZone,detect,allowed,updateWing,wingCountdown,moveFlap} from './drs.js';
+import {lapValidity,trackLimits,outside,updateIncident,obstruction,beingLapped,updateFlag} from './race-control.js';
+import {gridStep,holdingClutch,prepareStart} from './launch.js';
+import {engineerCall,stopsRequired} from './strategy.js';
 export const STEP=1/120;
-const compounds=['MEDIUM','HARD','SOFT'];
-export const tyreColor={MEDIUM:'#ffcd37',HARD:'#efefed',SOFT:'#ff4949'};
+const choices=Object.keys(compounds);
+export const tyreColor=Object.fromEntries(Object.entries(compounds).map(([id,c])=>[id,c.color]));
 export function setupCircuit(track,event){
   track.width=event.round===8?4.9:['city','strip','harbour'].includes(event.land)?6:7.0;
-  track.barrier=track.width+(['city','strip','harbour','coast'].includes(event.land)?1.1:5.3);
+  track.urban=['city','strip','harbour','coast'].includes(event.land);
+  track.barrier=track.width+(track.urban?1.1:5.3);
   track.event=event;
-  const street=['city','coast','strip','harbour','island'].includes(event.land);
+  track.detectors=detectorLoops(track,event.round);
+  const street=track.urban||event.land==='island';
   const frames=track.frames;
   for(let i=0;i<frames.length;i++){
     const f=frames[i],s=i*track.step;
@@ -61,6 +73,11 @@ export function setupCircuit(track,event){
     let minimum=Infinity;
     for(let j=-2;j<=2;j++){const f=frames[mod(i+j,frames.length)];minimum=Math.min(minimum,f.leftWall,f.rightWall);}
     frames[i].clearance=minimum;
+    // The measured path can run very close to a reconstructed street
+    // barrier. Ease the guide inwards rather than clipping it at the wall.
+    const f=frames[i],edge=(f.line<0?f.leftWall:f.rightWall)-3.18;
+    const excess=Math.abs(f.line)-edge;
+    if(excess>0)f.line=Math.sign(f.line)*(edge+.37*Math.tanh(excess/.37));
   }
   track.rails={};
   for(const [key,side] of [['left',-1],['right',1]]){
@@ -71,60 +88,144 @@ export function setupCircuit(track,event){
   }
   return track;
 }
-export function inZone(distance,zone,length){
-  const span=zone[1]-zone[0];
-  return mod(distance-zone[0],length)<span;
-}
+export {inZone};
 export const pitStrip=(d,l)=>inZone(d,[-270,145],l);
+function strategy(event,laps,slot,weather){
+  const choice=(event.round+slot*7)%10;
+  // Short races reward softs. On long stints a hard start lets a car run
+  // past the medium runners' stops before switching to the faster set.
+  const short=laps<10||event.sprint;
+  const tyre=weather.water?weather.tyre:short?(choice<5?'SOFT':'MEDIUM'):
+    choice<3?'HARD':choice<5&&laps<40?'SOFT':'MEDIUM';
+  const stop=(tyre==='HARD'?.58:tyre==='SOFT'?.30:.43)+.083*Math.sin(slot*3+event.round);
+  return {tyre,pitLap:Math.max(1,Math.round(laps*stop))};
+}
 export class GrandPrix{
-  constructor(track,event,laps=3,difficulty='race',gridSlot=9){
+  constructor(track,event,laps=3,difficulty='race',gridSlot=9,options={}){
     this.track=track;this.event=event;this.laps=laps;this.difficulty=difficulty;
-    this.pace=paceProfile(track,RB21);this.clock=0;this.state='grid';this.lights=0;this.startDelay=4.45;
+    this.setup=setupFor(options);
+    const {weather,wing,bias,tyre}=this.setup,air=conditions[weather];
+    this.water=air.water;
+    if(weather==='clearing')this.drying=clearingPlan(track,laps);
+    const profile=(wing,fuel=0)=>{
+      const first=paceProfile(track,paceCar(RB21,{weather,wing},fuel));
+      return this.drying?changingPace(this.drying,first,paceProfile(track,paceCar(RB21,{weather:'dry',wing},fuel))):first;
+    };
+    // The baseline is a short stint. Precompute the two extremes of fuel
+    // load and interpolate during the race, without rebuilding the curve.
+    this.referencePace=profile('balanced');
+    this.guidePace=wing==='balanced'?this.referencePace:profile(wing);
+    const fuel=startFuel(track.length,laps);
+    if(fuel>10){
+      this.fullPace=profile('balanced',99);
+      this.fullGuide=wing==='balanced'?this.fullPace:profile(wing,99);
+    }
+    this.clock=0;this.state='grid';this.lights=0;this.flag='';this.warnings=0;
+    this.startDelay=3.65+((event.round*17+gridSlot*7+laps*3)%19)*.075;
     this.player=new Drive(track,RB21);
+    if(options.manualStart)prepareStart(this);
     this.players=event.grid.filter(x=>x.id!=='VER').map(x=>({...x}));
     this.players.splice(clamp(gridSlot,0,19),0,this.player);
     Object.assign(this.player,{id:DRIVER.id,name:DRIVER.name,team:DRIVER.team});
     this.players.forEach((c,i)=>{
-      Object.assign(c,{distance:-8*(i+1),offset:(i%2?1:-1)*2.45,speed:0,slot:i,wear:0,tyre:'MEDIUM',stops:0,
-        pit:null,lapTimes:[],used:new Set(['MEDIUM']),lapStart:0,completed:0,finishTime:null,
+      const plan=strategy(event,laps,i,air),start=c===this.player?tyre:plan.tyre;
+      Object.assign(c,{distance:-8*(i+1),offset:(i%2?1:-1)*2.45,speed:0,slot:i,wear:0,tyre:start,stops:0,
+        pit:null,lapTimes:[],lapTyre:start,used:new Set([start]),lapStart:0,completed:0,finishTime:null,
         paceScale:(difficulty==='expert'?1.02:difficulty==='rookie'?.83:.93)-i*.0025+.008*Math.sin(i*13+event.round),
-        reaction:.16+i*.027,targetLane:(i%2?1:-1)*2.45,targetSpeed:0,pitLap:Math.max(1,Math.round(laps*(.42+.11*Math.sin(i*3))))});
+        reaction:.155+i*.022+.04*(1+Math.sin(event.round*11+i*17)),targetLane:(i%2?1:-1)*2.45,targetSpeed:0,pitLap:plan.pitLap});
     });
+    Object.assign(this.player,{water:this.water,trackTemp:air.temperature,wing,bias,fuel});
+    if(treaded(tyre))this.player.tyres.temp.fill(64);
     this.ai=this.players.filter(c=>c!==this.player);
     this.order=this.players.slice();this.sector=1;this.sectorTime=0;this.bestSectors=[Infinity,Infinity,Infinity];
-    this.drsReady=false;this.nextTyre='HARD';this.message='';this.messageUntil=0;this.raceTime=0;this.tactics=0;
+    this.splits=[null,null,null];this.sectorDelta=[null,null,null];
+    this.drsReady=false;this.nextTyre=this.water?air.tyre:tyre==='MEDIUM'?'HARD':'MEDIUM';this.message='';this.messageUntil=0;this.raceTime=0;this.tactics=0;
+    if(this.drying){this.nextTyre=laps<12?'SOFT':'HARD';updateWeather(this,true);}
+  }
+  pace(distance){
+    let speed=this.guidePace(distance);
+    if(this.fullGuide&&this.player.fuel>10)speed+=(this.fullGuide(distance)-speed)*clamp((this.player.fuel-10)/99,0,1);
+    return speed*tyreMargin(this);
   }
   say(text,seconds=2){this.message=text;this.messageUntil=this.clock+seconds;}
-  requestPit(){
-    const d=this.player;if(d.pit||this.state!=='race')return;
-    d.requested=!d.requested;this.say(d.requested?'Box this lap · '+this.nextTyre:'Pit call cancelled');
+  adjustBias(step){
+    const d=this.player;
+    d.bias=step?clamp(d.bias+step,56,65):d.bias>=65?56:Math.min(65,d.bias+3);
+    this.say('Front brake bias · '+d.bias+'%',1.6);
   }
-  pickTyre(){if(!this.player.pit){this.nextTyre=compounds[(compounds.indexOf(this.nextTyre)+1)%3];this.say('Next set · '+this.nextTyre);}}
+  requestPit(){pitCall(this);}
+  pickTyre(){if(!this.player.pit&&!this.qualifying){this.nextTyre=choices[(choices.indexOf(this.nextTyre)+1)%choices.length];this.say('Next set · '+this.nextTyre);}}
   gap(a,b){return mod(b.distance-a.distance,this.track.length);}
   standings(){return this.order;}
   decide(){
-    this.order.sort((a,b)=>b.distance-a.distance||a.slot-b.slot);
     const L=this.track.length,d=this.player;
+    this.order.sort(runningOrder(L));
     // Sideways speed of every car, so a rival can tell when a slower car is drifting into its path.
     for(const car of this.players){
+      updateIncident(this,car);
       const course=car.heading||0,body=course+(car.bodyYaw||0),sign=car.reverse?-1:1;
       car.trackSpeed=sign*car.speed*Math.cos(course);
       car.drift=car===d?sign*car.speed*Math.sin(course):(car.laneVelocity||0);
       car.halfWidth=Math.abs(Math.cos(body))+2.55*Math.abs(Math.sin(body));
       car.halfLength=2.55*Math.abs(Math.cos(body))+Math.abs(Math.sin(body));
+      const entry=L-PIT_ENTRY-mod(car.distance,L);
+      const approach=car.distance>0&&entry>0&&entry<210;
+      // Hold a strategy call through the braking zone, even if a team-mate
+      // has just entered the pit lane. A late change of lane surprises traffic.
+      if(car!==d&&this.drying&&approach&&car.boxLap!==car.completed){
+        car.boxPlan=scheduledStop(this,car);car.boxLap=car.completed;
+      }
+      car.boxing=!!car.pit||!!(approach&&(car.requested||scheduledStop(this,car)));
     }
+    if(d.pit&&this.state!=='classifying')this.flag='';
+    const hazard=this.players.some(c=>c.incident);
+    this.zoneCaution=hazard?this.track.zones.map(zone=>this.players.some(c=>c.incident&&inZone(c.distance,zone,L))):null;
     for(const car of this.players){
       if(car.pit||(car===d&&car.finishTime!==null))continue;
+      const warning=hazard?obstruction(this,car.distance,car):Infinity;
+      let blue=null;
       let ahead=null,gap=Infinity,aligned=null,clear=Infinity,aheadLow=0,aheadHigh=0,trafficLimit=Infinity;
+      const maxLane=this.track.width-1.28;
+      let leftEdge=-maxLane,rightEdge=maxLane,alongside=null;
       for(const other of this.players){
         if(other===car)continue;
         const g=this.gap(car,other);
+        if(!car.boxing&&beingLapped(car,other,L-g,L))blue=other;
         // Where the other car will be, sideways, by the time this one reaches it.
         const closing=car.trackSpeed-other.trackSpeed;
         const room=g-car.halfLength-other.halfLength;
+        // Look through the blend line before an 80 km/h car comes across
+        // the edge of the track. Allow it to accelerate on the exit side.
+        const exiting=car!==d&&!car.boxing&&other.pit?.moving&&
+          other.pit.entry+(other.pit.exit??404)-other.distance<155&&
+          (g<Math.max(32,car.speed*2.35)||g>L-12);
+        if(exiting)rightEdge=Math.min(rightEdge,mergeLane(this.track,PIT_EXIT)-2.72);
+        // Keep a lane for an overlapping car, including one coming from
+        // behind. Anticipate sideways motion before committing to an apex.
+        // An automatic pit entry can still be on the racing surface
+        // waiting for an overlapping car to clear. Preserve its lane.
+        const blending=other.pit&&!other.pit.serviced&&other.offset<this.track.width+1.25;
+        if(car!==d&&(!other.pit||blending)&&(g<16||g>L-16)){
+          const along=g>L/2?g-L:g,side=car.offset-other.offset;
+          const future=along-closing*.35;
+          const overlap=car.halfLength+other.halfLength+.85;
+          if(Math.abs(side)>1.48&&Math.min(Math.abs(along),Math.abs(future),along*future<=0?0:Infinity)<overlap){
+            const margin=car.halfWidth+other.halfWidth+.58;
+            const drift=clamp(other.drift*.4,-1.28,1.28);
+            if(side>0)leftEdge=Math.max(leftEdge,other.offset+margin+Math.max(0,drift));
+            else rightEdge=Math.min(rightEdge,other.offset-margin+Math.min(0,drift));
+            if(along>.35&&along<overlap&&Math.abs(side)<4.3)alongside=other;
+          }
+        }
         const reach=car!==d&&g<180?clamp(room/Math.max(4,closing),0,1.3):0;
         const future=other.offset+other.drift*reach;
-        const low=Math.min(other.offset,future)-other.halfWidth,high=Math.max(other.offset,future)+other.halfWidth;
+        // Leave space for the turn into the pits. When already alongside
+        // on the right, the faster car clears the entry first. At equal
+        // speeds the through car leads so the pair cannot stall each other.
+        const changesLane=other.boxing&&!car.boxing&&car!==d&&
+          !(closing>=0&&pitSideOverlap(g,car.offset-other.offset));
+        const low=(exiting?mergeLane(this.track,PIT_EXIT):Math.min(other.offset,future))-other.halfWidth;
+        const high=changesLane?this.track.width+2:Math.max(other.offset,future)+other.halfWidth;
         if(g<gap){ahead=other;gap=g;aheadLow=low;aheadHigh=high;}
         const ownFuture=car.offset+clamp((car.targetLane??car.offset)-car.offset,-3*reach,3*reach);
         if(Math.max(car.offset,ownFuture)<low-1.25||Math.min(car.offset,ownFuture)>high+1.25)continue;
@@ -136,21 +237,49 @@ export class GrandPrix{
         trafficLimit=Math.min(trafficLimit,Math.sqrt(lead*lead+28*safeRoom));
       }
       if(car===d){
-        this.intervalAhead=ahead?gap/Math.max(d.speed,12):Infinity;
-        d.tow=aligned?clamp(1-clear/70,0,1)*clamp((aligned.speed-18)/32,0,1):0;
-        const zone=this.track.zones.find(z=>inZone(d.distance,z,L));
-        if(!zone)this.drsReady=false;
-        else if(this.drsZone!==zone)this.drsReady=d.completed>=1&&this.intervalAhead<=1;
-        this.drsZone=zone;
+        updateFlag(this,warning,blue);
+        this.intervalAhead=ahead&&!ahead.pit?interval(d,ahead,this.raceTime,L):Infinity;
+        d.tow=aligned?clamp(1-clear/85,0,1)*clamp((aligned.speed-18)/32,0,1)*clamp(1-Math.abs(aligned.offset-d.offset)/3,0,1):0;
+        updateWing(this);
+        this.drsIn=wingCountdown(this);
         continue;
       }
       const f=this.track.at(car.distance+car.speed*.32);
       let lane=car.distance<100?(car.slot%2?1:-1)*2.45:f.line+Math.sin(car.slot*8.4)*.37;
-      const maxLane=this.track.width-1.28;
+      const zone=this.water||warning!==Infinity||car.incident?-1:this.track.zones.findIndex((z,i)=>!this.zoneCaution?.[i]&&inZone(car.distance,z,L));
+      if(zone!==car.zone){
+        car.zone=zone;
+        car.eligible=allowed(this,car,zone,!!(ahead&&!ahead.pit&&interval(car,ahead,this.raceTime,L)<=1));
+      }
+      const straight=clamp(1-Math.abs(f.curvature)*280,0,1);
+      const draft=aligned&&!aligned.pit?clamp(1-clear/85,0,1)*clamp((aligned.speed-18)/32,0,1):0;
+      let grip=car.tyre==='SOFT'?1.016:car.tyre==='HARD'?.991:1;
+      if(this.drying){
+        if(treaded(car.tyre))grip*=1-.13*clamp(1-this.water/.24,0,1)**2;
+        else grip*=1-.44*Math.max(0,this.water-.07);
+      }
+      car.drs=car.eligible&&car.speed>23&&car.longitudinalG>-.2&&straight>.36;
+      const aero=1+draft*(straight*.055-.026)+.045*(car.wingOpen||0);
       // After the flag a rival slows to a cool-down lap and still drives round the cars it meets.
-      let target=this.pace(car.distance+car.speed*.23)*car.paceScale*(1-car.wear*.16)*(1-.12*(car.damage||0))*(car.finishTime!==null?.62:1);
+      const look=car.distance+car.speed*.23;
+      let pace=this.referencePace(look);
+      if(this.fullPace){
+        const fuel=startFuel(L,this.laps)-.00031*car.distance;
+        if(fuel>10)pace+=(this.fullPace(look)-pace)*clamp((fuel-10)/99,0,1);
+      }
+      let target=pace*car.paceScale*grip*aero*(1-car.wear*.16)*(1-.12*(car.damage||0))*(car.finishTime!==null?.62:1);
+      if(warning!==Infinity)target=Math.min(.86*target,Math.sqrt(22**2+29*warning));
+      const toPits=L-PIT_ENTRY-mod(car.distance,L),entering=car.boxing;
+      if(entering){
+        lane=maxLane-.4;
+        target=Math.min(target,pitSpeed(toPits,this.water));
+        if(ahead&&(ahead.requested||ahead.pit||scheduledStop(this,ahead))){
+          const speed=Math.max(0,ahead.speed+Math.min(0,ahead.longitudinalG||0)*2);
+          target=Math.min(target,Math.max(0,speed+(gap-9)*1.45));
+        }
+      }
       // A much slower car ahead is seen from further back, in time to go round it or stop.
-      if(ahead&&gap<Math.max(17,car.speed*.73,(car.speed-ahead.speed)*1.7)&&car.distance>45){
+      if(!entering&&ahead&&gap<Math.max(17,car.speed*.73,(car.speed-ahead.speed)*1.7)&&car.distance>45){
         const left=aheadLow-1.65,right=aheadHigh+1.65;
         const open=x=>Math.abs(x)<maxLane&&!this.players.some(o=>o!==car&&o!==ahead&&!o.pit&&Math.abs(o.offset-x)<2.2&&
           Math.abs(mod(o.distance-car.distance+L/2,L)-L/2)<7);
@@ -160,76 +289,63 @@ export class GrandPrix{
       }
       if(aligned&&clear<5.7+car.speed*.31)target=Math.min(target,Math.max(0,aligned.speed+(clear-5.8)*1.7));
       target=Math.min(target,trafficLimit);
+      if(!entering){
+        // A backmarker lifts and holds a predictable side of the next
+        // straight. The usual overlap checks below still take priority.
+        if(blue&&straight>.56&&!alongside&&!ahead?.incident&&warning===Infinity){
+          const side=car.offset-blue.offset;
+          const line=car.offset-f.line;
+          lane=Math.sign(Math.abs(side)>.7?side:line||1)*(maxLane-.35);
+          target=Math.min(target*.95,Math.max(18,blue.speed-5));
+        }
+        // With less than a car width left, a trailing driver has to lift.
+        // Even on a wide road the longer, outside line costs corner speed.
+        if(alongside){
+          const outside=f.curvature*(alongside.offset-car.offset)>0;
+          if(leftEdge>rightEdge)target=Math.min(target,Math.max(0,alongside.trackSpeed-5));
+          else if(outside)target*=1-.11*clamp(Math.abs(f.curvature)*95,0,1);
+        }
+        lane=leftEdge<=rightEdge?clamp(lane,leftEdge,rightEdge):(leftEdge+rightEdge)*.5;
+      }
       car.targetSpeed=target;car.targetLane=clamp(lane,-maxLane,maxLane);
     }
   }
-  pitStep(car,dt){
-    const L=this.track.length,isPlayer=car===this.player;
-    const station=mod(car.distance,L);
-    if(!car.pit){
-      const scheduled=!isPlayer&&!this.event.sprint&&this.laps>=10&&(car.completed>=car.pitLap-1&&car.stops===0||
-        this.event.round===8&&car.completed>=Math.floor(this.laps*.72)&&car.stops===1);
-      if(car.reverse||car.distance<0||station<L-265||station>L-222||!(car.requested||scheduled))return false;
-      // Give each constructor a pit box along the apron. Team-mates queue
-      // in the same lane while other teams can complete their service.
-      const teamBox=[...new Set(this.event.grid.map(c=>c.team))].indexOf(car.team);
-      car.pit={entry:car.distance,stopAt:135+teamBox*12,hold:0,serviced:false,compound:isPlayer?this.nextTyre:car.tyre==='MEDIUM'?'HARD':'MEDIUM'};
-      car.requested=false;if(isPlayer){car.drs=false;car.boost=false;this.say('Pit limiter · crew ready');}
-    }
-    const pit=car.pit,progress=car.distance-pit.entry,advance=dt*2.8;
-    const lane=this.track.width+2.55;
-    car.offset+=(lane*clamp(progress/65,0,1)*clamp((404-progress)/92,0,1)-car.offset)*Math.min(1,advance);
-    if(progress>=pit.stopAt&&!pit.serviced){
-      car.speed=0;pit.hold+=dt;
-      if(pit.hold>=2.55+(car.slot%4)*.09+(car.damage||0)*4){car.wear=0;car.damage=0;car.tyres?.reset();car.tyre=pit.compound;car.stops++;car.used.add(car.tyre);pit.serviced=true;
-        if(isPlayer){this.nextTyre=car.tyre==='HARD'?'MEDIUM':'HARD';this.say('Go · '+car.tyre+' tyres');}}
-    }else{
-      const limit=!pit.serviced?Math.min(22.22,Math.sqrt(Math.max(1,2*15*(pit.stopAt+1-progress)))):22.22;
-      car.speed+=clamp(limit-car.speed,-26*dt,9*dt);car.distance+=car.speed*dt;
-    }
-    if(isPlayer){car.heading*=Math.exp(-dt*5);car.bodyYaw*=Math.exp(-dt*5);car.yawRate=0;car.longitudinalG=0;car.lateralG=0;car.delta=0;car.fyF=car.fyR=0;car.steer=0;car.throttle=0;car.braking=car.speed>22.3?.7:0;
-      car.updateGear();car.suspension.step(car,dt);car.elapsed+=dt;}
-    if(progress>=404)car.pit=null;
-    return true;
-  }
   tick(dt,input={}){
     if(this.state==='finished')return;
-    this.clock+=dt;
-    if(this.state==='grid'){
-      const pedal=clamp(Number(input.throttle||0),0,1);
-      this.player.throttle+=(pedal-this.player.throttle)*(1-Math.exp(-dt*28));
-      this.player.updateGear();
-      this.lights=Math.min(5,Math.floor(this.clock/.62));
-      if(this.clock>=this.startDelay){this.state='race';this.lights=0;}
-      return;
+    if(this.launch?.rearm){
+      if(!input.clutch)return;
+      this.launch.rearm=false;
     }
+    this.clock+=dt;
+    if(this.state==='grid')return gridStep(this,input,dt);
     this.raceTime+=dt;
+    if(this.drying)updateWeather(this);
     const d=this.player,L=this.track.length;
-    this.tactics-=dt;if(this.tactics<=0){this.decide();this.tactics=.09;}
-    const sectorBefore=this.sector;
+    this.tactics-=dt;if(this.tactics<=0){this.decide();engineerCall(this);this.tactics=.09;}
     for(const c of this.players){
       c.oldDistance=c.distance;c.oldOffset=c.offset;c.hit=(c.hit||0)*Math.exp(-dt*9);
       c.fieldContact=c.railContact=c.solidContact=false;c.laneVelocity=0;
     }
     for(const car of this.players){
-      if(car.finishTime!==null&&car===d){car.distance+=car.speed*dt;continue;}
-      if(car.finishTime!==null||!this.pitStep(car,dt)){
+      if(car.finishTime!==null||!pitStep(this,car,dt)){
         if(car===d){
-          d.boost=!d.reverse&&!!input.boost&&d.energy>.003&&d.throttle>.55&&d.braking<.08;
-          d.drs=!!input.drs&&this.drsReady&&!input.brake&&d.speed>23;
-          // Harvest on deceleration only, with less power available at low wheel speed.
-          const harvest=d.reverse?0:Math.min(1,d.speed/35)*(d.braking*.050+(1-d.throttle)*.004);
-          d.energy=clamp(d.energy+dt*(d.boost?-.060:harvest),0,1);
-          d.step(dt,input);
+          if(holdingClutch(this,input,dt))continue;
+          const assist=Math.max(d.requested?pitBrake(this):0,d.assists.brake&&!d.reverse&&!this.practice?this.brakeAssist():0);
+          d.brakeAssist=assist;
+          updateWing(this);
+          d.drs=!!input.drs&&this.drsReady&&!input.brake&&!assist&&d.speed>23;
+          d.step(dt,assist?{...input,brake:Math.max(input.brake||0,assist),throttle:0}:input);
         }else if(this.raceTime>car.reaction){
-          const accel=Math.min(15,775/Math.max(18,car.speed))*(1-(car.speed/99)**3);
-          const change=clamp(car.targetSpeed-car.speed,-dt*(16+.0040*car.speed**2),accel*dt);
+          const terminal=99+4*moveFlap(car,dt);
+          const traction=Math.min(15,9.65+.0064*car.speed**2)*(1-.28*this.water);
+          const accel=Math.min(traction,775/Math.max(18,car.speed))*(1-(car.speed/terminal)**3);
+          const change=clamp(car.targetSpeed-car.speed,-dt*(16+.0040*car.speed**2)*(1-.28*this.water),accel*dt);
           car.longitudinalG=change/(dt*9.81);
           car.speed+=change;
           car.distance+=car.speed*dt;
-          const maxDrift=Math.min(2.9,car.speed*.32);
-          const desiredDrift=clamp((car.targetLane-car.offset)*2.8,-maxDrift,maxDrift);
-          car.steerVelocity=(car.steerVelocity||0)+clamp(desiredDrift-(car.steerVelocity||0),-9*dt,9*dt);
+          const maxDrift=Math.min(4.8,car.speed*.24);
+          const desiredDrift=clamp((car.targetLane-car.offset)*3.6,-maxDrift,maxDrift);
+          car.steerVelocity=(car.steerVelocity||0)+clamp(desiredDrift-(car.steerVelocity||0),-13*dt,13*dt);
           car.steerVelocity=clamp(car.steerVelocity,-maxDrift,maxDrift);
           const next=car.offset+dt*car.steerVelocity;
           const blocked=this.players.some(o=>{
@@ -247,52 +363,67 @@ export class GrandPrix{
         car.laneVelocity=(car.offset-car.oldOffset)/dt;
         // Rival speed is measured along the track. Face the resultant path during a pass.
         const yaw=Math.atan2(car.laneVelocity,Math.max(4,car.speed));
-        car.bodyYaw=(car.bodyYaw||0)+(yaw-(car.bodyYaw||0))*(1-Math.exp(-dt*10));
+        const turn=(yaw-(car.bodyYaw||0))*(1-Math.exp(-dt*10));
+        car.bodyYaw=(car.bodyYaw||0)+turn;
+        const response=1-Math.exp(-dt*12);
+        car.turnRate=(car.turnRate||0)+(turn/dt-(car.turnRate||0))*response;
+        car.pitchLoad=(car.pitchLoad||0)+((car.longitudinalG||0)-(car.pitchLoad||0))*response;
       }
       // Hold the car inside its own rail first, so its nose cannot reach a neighbouring section's barrier through it.
       contain(this.track,car,dt);
       if(this.solids?.resolve(this.track,car))contain(this.track,car,dt);
     }
     resolveField(this,dt);
+    if(!this.qualifying)detect(this,dt);
+    if(this.state==='race'&&!this.qualifying&&!d.pit&&d.distance>0&&outside(this.track,d))d.cutLap=true;
     for(const car of this.players){
       if(car.finishTime!==null)continue;
       const old=car.oldDistance;
-      car.wear=clamp(car.wear+Math.max(0,car.distance-old)/L*(car.tyre==='HARD'?.015:car.tyre==='SOFT'?.039:.024),0,1);
+      if(!this.qualifying)recordCrossing(car,this.raceTime,dt,L);
+      recordSectors(this,car,dt);
+      if(car!==d){
+        const heat=treaded(car.tyre)?3*Math.max(0,1-this.water*4):0;
+        car.wear=clamp(car.wear+Math.max(0,car.distance-old)/5000*compounds[car.tyre].wear*(1+heat),0,1);
+      }
       const lap=Math.floor(car.distance/L);
       if(lap>car.completed){
         const cross=this.raceTime-dt*(car.distance-lap*L)/Math.max(.0001,car.distance-old);
         car.lapTimes.push(cross-car.lapStart);car.lapStart=cross;car.completed=lap;
+        if(car===d)car.harvested=car.deployed=0;
         if(lap>=this.laps||this.chequered){
           this.chequered=true;car.finishTime=cross;
           if(car===d)this.state='finished';
         }
       }
     }
-    const s=mod(d.distance,L);
-    this.sector=d.distance<0?1:s<this.track.sectors[0]?1:s<this.track.sectors[1]?2:3;
-    if(d.distance>0&&sectorBefore!==this.sector){
-      const split=this.raceTime-this.sectorTime;this.sectorTime=this.raceTime;
-      const previous=this.bestSectors[sectorBefore-1];
-      this.bestSectors[sectorBefore-1]=Math.min(previous,split);
-      const delta=Number.isFinite(previous)?'   '+(split<previous?'−':'+')+Math.abs(split-previous).toFixed(3):'';
-      this.say('S'+sectorBefore+'   '+split.toFixed(3)+delta,2);
-    }
+    if(this.state==='classifying')return;
+    if(this.qualifying)lapValidity(this);else trackLimits(this);
     if(this.state==='finished')this.decide();
+  }
+  brakeAssist(){
+    const d=this.player,track=this.track;
+    const frame=track.frames[Math.floor(mod(d.distance,track.length)/track.step)%track.frames.length];
+    const room=frame.clearance<7.5?.965:1;
+    const offLine=clamp((Math.abs(d.offset-frame.line)-1.5)/3.5,0,1);
+    const edge=clamp((Math.abs(d.offset)/track.width-.65)/.35,0,1);
+    const slide=clamp((Math.abs(d.bodyYaw)-.035)/.10,0,1);
+    const margin=cornerMargin(d)*(.94-.04*this.water)*room*
+      (1-.015*offLine-.02*edge-.04*slide);
+    const limit=this.pace(d.distance+d.speed*(.35+.065*this.water))*margin;
+    return clamp((d.speed-limit)/3.5,0,1);
   }
   settle(){
     if(this.state!=='finished')return;
-    this.state='classifying';
-    // Run the back markers to their next flag, then apply sporting penalties.
-    for(let i=0;i<12000&&this.ai.some(c=>c.finishTime===null);i++)this.tick(1/30);
-    this.state='finished';
+    // Only the rest of the field continues to the flag. Keep the player's
+    // final pose, damage, timers and radio exactly as they crossed the line.
+    const field=Object.assign(Object.create(this),{state:'classifying',players:this.ai,order:this.ai.slice()});
+    for(let i=0;i<12000&&this.ai.some(c=>c.finishTime===null);i++)field.tick(1/30);
     this.order=this.classification().map(row=>this.players.find(c=>c.id===row.id));
   }
   classification(){
     // Timed classification at the player's flag. Full-distance races enforce compound changes.
-    const full=!this.event.sprint&&this.laps===this.event.laps;
     const result=this.players.map(c=>{
-      const required=this.event.round===8?2:1;
-      const penalty=full&&(c.used.size<2||c.stops<required)?30:0;
+      const penalty=(c.penalties||0)+(stopsRequired(this,c)?30:0);
       const time=(c.finishTime??(this.raceTime+Math.max(0,this.laps*this.track.length-c.distance)/Math.max(28,c.speed)))+penalty;
       return {id:c.id,name:c.name,team:c.team,time,penalty,laps:c.completed,atFlag:c.finishTime!==null,distance:c.distance};
     });
@@ -309,13 +440,18 @@ export function qualifyingSlot(grid,times,lap){
 }
 
 export class FlyingLap extends GrandPrix{
-  constructor(track,event){
-    super(track,event,1);
-    this.qualifying=true;this.players=[this.player];this.order=[this.player];this.ai=[];this.state='race';
-    Object.assign(this.player,{distance:0,offset:track.frames[0].line,speed:this.pace(0),tyre:'SOFT'});
+  constructor(track,event,options={}){
+    super(track,event,1,'race',9,{...options,manualStart:false,tyre:options.tyre??(!options.weather||options.weather==='dry'?'SOFT':undefined)});
+    this.qualifying=true;this.invalid='';this.players=[this.player];this.order=[this.player];this.ai=[];this.state='race';
+    Object.assign(this.player,flyingEntry(track,this.player,s=>this.pace(s)));
     this.player.updateGear();
   }
-  decide(){this.drsReady=this.track.zones.some(zone=>inZone(this.player.distance,zone,this.track.length));}
+  startPractice(){
+    this.practice=true;
+    Object.assign(this.player,{speed:0,yawRate:0,gear:1,manual:false});
+    this.player.updateGear();
+  }
+  decide(){updateWing(this);this.drsIn=wingCountdown(this);}
   settle(){}
   requestPit(){this.say('Flying lap in progress');}
 }

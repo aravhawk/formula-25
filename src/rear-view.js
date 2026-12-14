@@ -8,12 +8,15 @@ export class RearView {
     this.target=new T.RenderTarget(3,1,{type:T.HalfFloatType});
     this.camera=new T.PerspectiveCamera(40,3,.35,310);
     this.overlay=new T.Scene();this.screen=new T.OrthographicCamera(-1,1,1,-1,.01,5);this.screen.position.z=1;
-    this.windows=[...document.querySelectorAll('.mirror')].map((canvas,i)=>{
+    this.windows=[...document.querySelectorAll('.mirror')].map(canvas=>{
       const geo=new T.PlaneGeometry(1,1),uv=geo.attributes.uv;
-      const start=i===0?.47:.18;
-      for(let j=0;j<uv.count;j++)uv.setX(j,start+(1-uv.getX(j))*.35);
+      const start=canvas.classList.contains('right')?.18:.47,magnified=canvas.classList.contains('magnified');
+      for(let j=0;j<uv.count;j++){
+        uv.setX(j,start+(1-uv.getX(j))*.35);
+        if(magnified)uv.setY(j,.48+(uv.getY(j)-.5)*.56);
+      }
       const pane=new T.Mesh(geo,new T.MeshBasicMaterial({map:this.target.texture,depthWrite:false,depthTest:false}));
-      this.overlay.add(pane);canvas.style.opacity='0';return {canvas,pane};
+      this.overlay.add(pane);canvas.style.opacity='0';return {canvas,pane,magnified};
     });
   }
   resize(w,h,ratio=1){
@@ -46,7 +49,10 @@ export class RearView {
     renderer.shadowMap.autoUpdate=true;line.visible=visible;axle.visible=true;
   }
   draw(renderer,eye,aspect){
-    for(const w of this.windows)w.pane.position.set(w.x+eye.cellX*2/aspect,w.y-eye.cellY*2,0);
+    for(const w of this.windows){
+      w.pane.visible=!w.magnified||!!eye.checking;
+      w.pane.position.set(w.x+eye.cellX*2/aspect,w.y-eye.cellY*2,0);
+    }
     renderer.autoClear=false;renderer.render(this.overlay,this.screen);renderer.autoClear=true;
   }
   dispose(){

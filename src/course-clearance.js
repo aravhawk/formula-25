@@ -3,16 +3,20 @@
 export class CourseClearance{
   constructor(track){
     this.cells=new Map();
+    if(!track)return;
     for(let i=0;i<track.points.length;i++){
       // A rail runs straight between two stations, so the wider end bounds the interval.
       const f=track.at((i+.5)*track.step),a=track.frames[i],b=track.frames[(i+1)%track.frames.length];
       const left=Math.max(a.leftWall,b.leftWall),right=Math.max(a.rightWall,b.rightWall),shift=(right-left)/2;
-      const tile={x:f.x+shift*f.nx,z:f.z+shift*f.nz,c:f.nx,s:f.nz,
-        w:(right+left)/2+.35,l:track.step*.65,y:f.y,station:(i+.5)*track.step};
-      for(const key of this.keys(tile.x,tile.z,tile.w+tile.l)){
-        if(!this.cells.has(key))this.cells.set(key,[]);
-        this.cells.get(key).push(tile);
-      }
+      this.reserve(f.x+shift*f.nx,f.z+shift*f.nz,f.yaw,right+left+.7,track.step*1.3,
+        f.y-1,f.y+2,(i+.5)*track.step);
+    }
+  }
+  reserve(x,z,yaw,width,length,bottom,top,station){
+    const tile={x,z,c:Math.cos(yaw),s:Math.sin(yaw),w:width/2,l:length/2,bottom,top,y:bottom+1,station};
+    for(const key of this.keys(x,z,tile.w+tile.l)){
+      if(!this.cells.has(key))this.cells.set(key,[]);
+      this.cells.get(key).push(tile);
     }
   }
   *keys(x,z,r){
@@ -22,7 +26,7 @@ export class CourseClearance{
   intersects(x,z,yaw,width,length,bottom,top){
     const c=Math.cos(yaw),s=Math.sin(yaw),w=width/2,l=length/2;
     for(const key of this.keys(x,z,w+l))for(const road of this.cells.get(key)||[]){
-      if(bottom>road.y+2||top<road.y-1)continue;
+      if(bottom>road.top||top<road.bottom)continue;
       const dx=x-road.x,dz=z-road.z;
       const sep=(a,b)=>Math.abs(dx*a+dz*b)>w*Math.abs(a*c+b*s)+l*Math.abs(a*s-b*c)+
         road.w*Math.abs(a*road.c+b*road.s)+road.l*Math.abs(a*road.s-b*road.c);

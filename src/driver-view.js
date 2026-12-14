@@ -1,36 +1,44 @@
 import {surfaceY} from './circuit.js';
 import {clamp} from './data.js';
+import {jackHeight} from './pit-lane.js';
 
-// Eye position and sightline relative to the road. Both renderers use the same seat.
+// Vertical angles at the same eye point. A fixed lens keeps distance cues
+// consistent when the driver brakes from high speed.
+const angles={narrow:53,normal:59,wide:66};
+export const displays={full:'Full',compact:'Compact',wheel:'Wheel only'};
+export const lenses={narrow:'53°',normal:'59°',wide:'66°'};
+
 export class DriverView {
-  constructor(motion){
+  constructor(motion,fov='normal'){
     this.motion=motion;
-    this.lateral=0;
-    this.longitudinal=0;
-    this.lookIn=0;
+    this.fovName=Object.hasOwn(angles,fov)?fov:'normal';
+    this.lateral=0;this.longitudinal=0;this.lookIn=0;
   }
   update(drive,dt){
     const road=drive.circuit.at(drive.distance),ride=drive.suspension;
-    const heading=road.yaw+drive.heading,cos=Math.cos(heading),sin=Math.sin(heading);
-    const lateral=this.motion?clamp(drive.lateralG||0,-2.5,2.5):0;
-    const longitudinal=this.motion?clamp(drive.longitudinalG,-2.4,1.5):0;
-    const blend=dt===0?1:-Math.expm1(-dt*8);
+    const cut=dt<=0||this.station===undefined||Math.abs(drive.distance-this.station)>30;
+    this.station=drive.distance;
+    const lateral=this.motion?clamp(drive.lateralG||0,-3.7,3.7):0;
+    const longitudinal=this.motion?clamp(drive.longitudinalG||0,-4,1.5):0;
+    const blend=cut?1:-Math.expm1(-dt*8);
     this.lateral+=(lateral-this.lateral)*blend;
     this.longitudinal+=(longitudinal-this.longitudinal)*blend;
-    const aim=this.motion?clamp(drive.yawRate*.13,-.071,.071):0;
+    const aim=this.motion?clamp(drive.yawRate*.13,-.08,.08):0;
     this.lookIn+=(aim-this.lookIn)*blend;
-    const forward=-.42-this.longitudinal*.022,side=-this.lateral*.027;
+    const forward=-.42-this.longitudinal*.023,side=-this.lateral*.026;
+    const heading=road.yaw+drive.heading,cos=Math.cos(heading),sin=Math.sin(heading);
     const cs=Math.cos(drive.heading),sn=Math.sin(drive.heading);
     const grade=road.grade*cs-road.bank*sn,bank=road.bank*cs+road.grade*sn;
     this.x=road.x+road.nx*drive.offset+sin*forward+cos*side;
     this.z=road.z+road.nz*drive.offset-cos*forward+sin*side;
-    this.y=surfaceY(road,drive.offset)+grade*forward-bank*side+.90+(this.motion?ride.heave*.64:0);
+    this.y=surfaceY(road,drive.offset)+grade*forward-bank*side+.91+
+      (this.motion?.57*ride.heave:0)+jackHeight(drive.pit);
     this.yaw=heading+this.lookIn;
-    this.pitch=Math.atan(grade)-.044+(this.motion?ride.pitch*.61:0);
-    this.roll=this.motion?-Math.atan(bank)*.72+ride.roll*.37:0;
-    this.fov=67+(this.motion?clamp(drive.speed/100,0,1)*3:0);
+    this.pitch=Math.atan(grade)-.048+(this.motion?ride.pitch*.5:0);
+    this.roll=-Math.atan(bank)*.72+(this.motion?ride.roll*.34:0);
+    this.fov=angles[this.fovName];
     this.cellX=this.lateral*.0025-this.lookIn*.28;
-    this.cellY=this.longitudinal*.003+(this.motion?ride.heave*.022:0);
+    this.cellY=this.longitudinal*.0026+(this.motion?ride.heave*.022:0);
     return this;
   }
 }

@@ -1,16 +1,38 @@
 import {clamp} from './data.js';
+import {wings} from './setup.js';
+import {surfaceAt,KERB_WIDTH} from './surface.js';
 
 export const AXLES=[-1.80,1.78],HALF_TRACK=.81,WHEEL_RADIUS=.36;
-export const ROAD_HALF=6.6,KERB_WIDTH=.67;
-export const hasKerb=(curvature,side)=>curvature*side>.0018||curvature*side<-.006;
+export const WHEELBASE=AXLES[1]-AXLES[0];
+export const ROAD_HALF=6.6;
+export {KERB_WIDTH,hasKerb} from './surface.js';
+
+// The steering rack sets the angle at the axle centre. Both front
+// wheels aim around the same point on the extended rear axle.
+export function roadWheelAngle(steer,wheel){
+  const tangent=Math.tan(steer);
+  return Math.atan2(tangent,1-(wheel?1:-1)*tangent*HALF_TRACK/WHEELBASE);
+}
+
+// Longitudinal tread velocity at each hub. The inside wheel turns more
+// slowly in a corner and a locked wheel can stop independently of its axle.
+export function treadVelocity(drive,steer,wheel){
+  const beta=drive.bodyYaw||0,speed=drive.speed;
+  const along=(drive.reverse?-1:1)*speed*Math.cos(beta);
+  const across=drive.reverse?drive.yawRate*AXLES[1]:-speed*Math.sin(beta);
+  const side=wheel%2?1:-1,angle=wheel<2?roadWheelAngle(steer,wheel):0;
+  const roll=(along-drive.yawRate*side*HALF_TRACK)*Math.cos(angle)+(across-drive.yawRate*AXLES[wheel>>1])*Math.sin(angle);
+  return roll*(1-drive.tyres.locked[wheel])+drive.tyres.spinning[wheel]*15;
+}
 
 // Contact heights relative to the local road plane, in metres.
-function roadHeight(s,offset,f,width){
-  const edge=Math.abs(offset)-width,side=Math.sign(offset);
+function roadHeight(s,offset,f,circuit){
+  const material=surfaceAt(circuit,f,offset);
   const grain=.0023*Math.sin(.78*s+offset)+.0017*Math.sin(2.61*s-.8*offset);
-  if(edge<=0)return grain;
-  if(edge<=KERB_WIDTH&&hasKerb(f.curvature,side)){
-    const ramp=edge/KERB_WIDTH;
+  if(material==='track')return grain;
+  if(material==='runoff')return 1.6*grain+(f.pitApron&&offset>0?.006:-.012);
+  if(material==='kerb'){
+    const ramp=(Math.abs(offset)-circuit.width)/KERB_WIDTH;
     return ramp*(.073+.016*Math.cos(2*Math.PI*s/.75));
   }
   return -.045+.024*Math.sin(s*1.19+offset*1.8)+.015*Math.sin(s*2.3-offset);
@@ -20,7 +42,7 @@ export class Suspension {
   constructor(car){
     this.springRate=285;
     this.contacts=new Float64Array(4);this.sprung=new Float64Array(4);this.velocity=new Float64Array(4);
-    this.pitch=0;this.roll=0;this.heave=0;this.steerAngle=0;this.rotation=new Float64Array(4);this.flap=0;this.brakeHeat=0;this.verticalG=0;
+    this.pitch=0;this.roll=0;this.heave=0;this.steerAngle=0;this.rotation=new Float64Array(4);this.brakeHeat=0;this.verticalG=0;
   }
   impact(side,normalSpeed){
     const impulse=side*Math.min(.65,.11*normalSpeed);
@@ -32,15 +54,15 @@ export class Suspension {
     const front=circuit.at(distance-AXLES[0]*cosine),rear=circuit.at(distance-AXLES[1]*cosine);
     const lateralG=clamp(drive.lateralG||0,-3.5,3.5),longG=clamp(drive.longitudinalG,-2.6,1.6);
     // A compressed hollow adds wheel load, while a crest unloads both axles.
-    const wheelbase=AXLES[1]-AXLES[0];
-    const verticalG=clamp((front.grade-rear.grade)*cosine*speed*speed/(wheelbase*9.81),-1.2,2.5);
+    const verticalG=clamp((front.grade-rear.grade)*cosine*speed*speed/(WHEELBASE*9.81),-1.2,2.5);
     this.verticalG+=(verticalG-this.verticalG)*(1-Math.exp(-dt*14));
-    const downforce=Math.min(.040,car.aero*speed*speed*.012);
+    const downforce=Math.min(.040,car.aero*speed*speed*.012*wings[drive.wing].load);
     for(let i=0;i<4;i++){
       const axle=i<2?0:1,z=AXLES[axle],side=i%2===0?-1:1,x=side*HALF_TRACK;
       const f=axle===0?front:rear,station=distance-z*cosine-x*sine;
       const wheelOffset=offset-z*sine+x*cosine;
-      const road=roadHeight(station,wheelOffset,f,circuit.width);
+      const flat=drive.tyres.flat[i]*Math.max(0,Math.cos(this.rotation[i]))**10;
+      const road=roadHeight(station,wheelOffset,f,circuit)-flat*.013;
       // A short tire response filters sharp edges before they reach the damper.
       this.contacts[i]+=(road-this.contacts[i])*(1-Math.exp(-dt*62));
       const target=this.contacts[i]-downforce-verticalG*.022+side*lateralG*.024-z*longG*.024;
@@ -51,19 +73,34 @@ export class Suspension {
     }
     const [fl,fr,rl,rr]=this.sprung;
     this.heave=(fl+fr+rl+rr)/4;
-    this.pitch=Math.atan2(fl+fr-rl-rr,2*(AXLES[1]-AXLES[0]));
+    this.pitch=Math.atan2(fl+fr-rl-rr,2*WHEELBASE);
     this.roll=Math.atan2(fr+rr-fl-rl,4*HALF_TRACK);
     this.steerAngle=clamp(drive.delta||0,-.5,.5);
-    const beta=drive.bodyYaw||0,along=(drive.reverse?-1:1)*speed*Math.cos(beta),across=-speed*Math.sin(beta);
     for(let wheel=0;wheel<4;wheel++){
-      const side=wheel%2?1:-1,steer=wheel<2?this.steerAngle:0;
-      const roll=(along-drive.yawRate*side*HALF_TRACK)*Math.cos(steer)+(across-drive.yawRate*AXLES[wheel>>1])*Math.sin(steer);
-      const tread=roll*(1-drive.tyres.locked[wheel])+drive.tyres.spinning[wheel]*15;
+      const tread=treadVelocity(drive,this.steerAngle,wheel);
       this.rotation[wheel]=(this.rotation[wheel]-tread*dt/WHEEL_RADIUS)%(2*Math.PI);
     }
-    const heat=drive.braking*Math.min(1,speed/42);
-    this.brakeHeat+=(heat-this.brakeHeat)*(1-Math.exp(-dt/(heat>this.brakeHeat?1.9:9)));
-    const open=drive.drs;
-    this.flap+=((open?.13:-.085)-this.flap)*(1-Math.exp(-dt*9));
+    this.brakeHeat=clamp((Math.max(drive.tyres.disc[0],drive.tyres.disc[1])-300)/700,0,1);
   }
+}
+
+// Resolve the short travel visible on nearby rivals from their motion.
+// The chassis pitches and rolls about the road plane. Each upright stays
+// with its contact patch, even if only one side has climbed onto a kerb.
+export function rivalRide(track,car,f,ride){
+  const station=car.renderDistance??car.distance,offset=car.renderOffset??car.offset;
+  const sin=Math.sin(car.bodyYaw||0),cos=Math.cos(car.bodyYaw||0);
+  const v=car.speed,curve=f.curvature/Math.max(.65,1-f.curvature*offset)+(car.turnRate||0)/Math.max(7,v);
+  const lateral=clamp(curve*v*v/9.81,-4,4);
+  for(let i=0;i<4;i++){
+    const x=(i%2?1:-1)*(i<2?.84:HALF_TRACK),z=AXLES[i>>1];
+    const s=station-z*cos-x*sin,o=offset-z*sin+x*cos;
+    ride.contacts[i]=roadHeight(s,o,f,track);
+    if(i<2)ride.steer[i]=v<1?0:clamp(Math.atan2(WHEELBASE*curve,1-x*curve),-.40,.40);
+  }
+  const [fl,fr,rl,rr]=ride.contacts;
+  ride.heave=(fl+fr+rl+rr)*.25-Math.min(.03,v*v*.000005);
+  ride.roll=(fr+rr-fl-rl)/(4*HALF_TRACK)+lateral*.006;
+  ride.pitch=(fl+fr-rl-rr)/(2*WHEELBASE)+clamp(car.pitchLoad||0,-4,2)*.005;
+  return ride;
 }

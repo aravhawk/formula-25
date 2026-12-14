@@ -139,3 +139,21 @@ test('A rival brakes before a sideways car moving back onto its line',()=>{
   Object.assign(p,{heading:.2,bodyYaw:.8});ai.targetLane=-3;
   g.players=[ai,p];g.ai=[ai];g.decide();assert(ai.targetSpeed<38);
 });
+test('An overlap from behind reserves room on either side through the timing line',()=>{
+  for(const side of [-1,1]){
+    const g=race(),p=place(g.player,g.track.length-1,0,54),ai=place(g.ai[0],1,side*2.3,51);
+    g.players=[ai,p];g.ai=[ai];
+    p.heading=side*.05;g.decide();
+    assert(side*ai.targetLane>3,'anticipate the car moving across');
+    assert(Math.abs(ai.targetLane)<g.track.width-1);
+  }
+});
+test('A trailing rival lifts when a narrowing gap will not fit another car',()=>{
+  for(const side of [-1,1]){
+    const g=race(),edge=g.track.width-1.28;
+    const p=place(g.player,211,side*(edge-2.2),37),ai=place(g.ai[0],209,side*edge,39);
+    g.players=[ai,p];g.ai=[ai];g.decide();
+    assert(ai.targetSpeed<p.speed);
+    assert(Math.abs(ai.targetLane)<=edge);
+  }
+});

@@ -80,10 +80,10 @@ export function contain(track,car,dt=0){
   const normal=Math.max(0,side*car.speed*Math.sin(travel));
   if(car.wallSide!==side)car.contacts=(car.contacts||0)+1;
   // A car already on the rail takes a fresh hit when it is steered in or the rail turns toward it.
-  if(car.wallSide!==side||normal>1.5){
-    impact(car,normal,side);
-    if(normal>0||!car.suspension)car.speed=Math.max(0,Math.abs(along)-normal*.16);
-  }
+  if(car.wallSide!==side||normal>1.5)impact(car,normal,side);
+  // Every normal impulse has a tangential friction component, including
+  // the small sustained load when steering against a guardrail.
+  if(normal>0||!car.suspension)car.speed=Math.max(0,Math.abs(along)-normal*.16);
   car.offset=limit;car.wallSide=side;
   if(normal>0)redirect(car,wrap(angle+(along<0?Math.PI:0)-(car.reverse?Math.PI:0)));
   if(side*car.yawRate>0)car.yawRate=0;

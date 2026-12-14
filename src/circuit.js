@@ -1,4 +1,4 @@
-import {clamp} from './data.js';
+import {clamp,colors} from './data.js';
 const wrap = (n,len) => ((n % len) + len) % len;
 const angleDiff = x => Math.atan2(Math.sin(x),Math.cos(x));
 
@@ -97,6 +97,11 @@ export class Circuit {
     const n=this.points.length,pos=clamp(distance/this.step,0,n),i=Math.min(n-1,Math.floor(pos));
     return (this.referenceMs[i]+(this.referenceMs[i+1]-this.referenceMs[i])*(pos-i))*.001;
   }
+  curvatureAt(distance){
+    const p=wrap(distance,this.length)/this.step,i=Math.floor(p)%this.frames.length;
+    const k=this.frames[i].curvature;
+    return k+(this.frames[(i+1)%this.frames.length].curvature-k)*(p-Math.floor(p));
+  }
   wallAt(distance,side){
     const n=wrap(distance,this.length)/this.step,i=Math.floor(n)%this.frames.length,t=n-Math.floor(n);
     const key=side<0?'leftWall':'rightWall',a=this.frames[i][key],b=this.frames[(i+1)%this.frames.length][key];
@@ -106,13 +111,13 @@ export class Circuit {
     const f=this.at(distance);
     return [f.x+f.nx*offset, surfaceY(f,offset)+height, f.z+f.nz*offset];
   }
-  drawMap(canvas,distance=null,color='#d6ff38',rivals=[]) {
+  drawMap(canvas,distance=null,color='#d6ff38',rivals=[],drs=false) {
     const ctx=canvas.getContext('2d'),[x0,z0,x1,z1]=this.bounds;
-    const w=canvas.width,h=canvas.height,pad=8,scale=Math.min((w-pad*2)/(x1-x0),(h-pad*2)/(z1-z0));
+    const w=canvas.width,h=canvas.height,pad=13,scale=Math.min((w-pad*2)/(x1-x0),(h-pad*2)/(z1-z0));
     const x=p=>(p-x0)*scale+(w-(x1-x0)*scale)/2,z=p=>(p-z0)*scale+(h-(z1-z0)*scale)/2;
     const tint=distance===null?color:'#f2f3e4';
     let cache=this.mapCache.get(canvas);
-    if(!cache||cache.tint!==tint||cache.layer.width!==w||cache.layer.height!==h){
+    if(!cache||cache.tint!==tint||cache.drs!==drs||cache.layer.width!==w||cache.layer.height!==h){
       const layer=document.createElement('canvas');layer.width=w;layer.height=h;
       const line=layer.getContext('2d');
       line.lineJoin='round';line.lineCap='round';line.beginPath();
@@ -120,15 +125,43 @@ export class Circuit {
         const p=this.points[i];
         if(i===0)line.moveTo(x(p[0]),z(p[2]));else line.lineTo(x(p[0]),z(p[2]));
       }
-      line.closePath();line.strokeStyle=tint;line.lineWidth=Math.max(2.3,w/100);line.stroke();
-      cache={layer,tint};this.mapCache.set(canvas,cache);
+      line.closePath();line.strokeStyle='#020713d9';line.lineWidth=9;line.stroke();
+      line.strokeStyle=tint;line.lineWidth=Math.max(3,w/77);line.stroke();
+      if(distance!==null){
+        if(drs)for(const [from,to] of this.zones){
+          line.beginPath();
+          for(let s=from;s<=from+wrap(to-from,this.length);s+=this.step*3){
+            const f=this.at(s);line.lineTo(x(f.x),z(f.z));
+          }
+          line.strokeStyle='#50dbbe';line.lineWidth=5;line.stroke();
+        }
+        for(const s of [0,...this.sectors]){
+          const f=this.at(s);
+          line.save();line.translate(x(f.x),z(f.z));line.rotate(f.yaw);
+          if(s){
+            line.fillStyle='#172231';line.fillRect(-8,-3,16,6);
+            line.fillStyle='#ffd568';line.fillRect(-7,-2,14,4);
+          }else for(let i=0;i<4;i++)for(let j=0;j<2;j++){
+            line.fillStyle=(i+j)%2?'#080c16':'#ffffff';line.fillRect(i*5-10,j*5-5,5,5);
+          }
+          line.restore();
+        }
+      }
+      cache={layer,tint,drs};this.mapCache.set(canvas,cache);
     }
     ctx.clearRect(0,0,w,h);ctx.drawImage(cache.layer,0,0);
-    ctx.fillStyle='#91baff';ctx.strokeStyle='#101723';ctx.lineWidth=1.5;
+    ctx.strokeStyle='#101723';ctx.lineWidth=1.8;
     for(const car of rivals){
       const p=this.points[Math.floor(wrap(car.distance,this.length)/this.step)%this.points.length];
-      ctx.beginPath();ctx.arc(x(p[0]),z(p[2]),4,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.fillStyle=car.pit?'#e5edf5':colors[car.team]||'#91baff';
+      ctx.beginPath();ctx.arc(x(p[0]),z(p[2]),4.8,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
-    if(distance!==null){const f=this.at(distance);ctx.beginPath();ctx.arc(x(f.x),z(f.z),5.5,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();ctx.strokeStyle='#141815';ctx.lineWidth=2;ctx.stroke();}
+    if(distance!==null){
+      const f=this.at(distance);
+      ctx.save();ctx.translate(x(f.x),z(f.z));ctx.rotate(f.yaw);
+      ctx.lineJoin='round';ctx.beginPath();ctx.moveTo(0,-10);ctx.lineTo(7.2,7);ctx.lineTo(0,4.6);ctx.lineTo(-7.2,7);ctx.closePath();
+      ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+      ctx.fillStyle=color;ctx.fill();ctx.restore();
+    }
   }
 }

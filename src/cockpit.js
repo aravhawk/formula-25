@@ -1,9 +1,9 @@
+import {Interior} from './interior.js';
 import {assetUrl} from './assets.js';
+import {instruments,pages,readings} from './instruments.js';
 import {clamp} from './data.js';
 
-const HUB_X=384,HUB_Y=217;
-const INK='#e8f1ed',MUTED='#93a4a7';
-const tint='#ffbd36';
+const HUB_X=384,HUB_Y=217,sections=12;
 
 async function artwork(name){
   const img=new Image();
@@ -34,7 +34,7 @@ function fabric(ctx,texture,lo,hi,row,rows){
   }
 }
 
-function sleeve(ctx,texture,side,angle,bottom){
+function sleeve(ctx,texture,side,angle,bottom,strip){
   const co=Math.cos(angle),si=Math.sin(angle);
   // The wrist lives inside the glove cuff. The elbow stays beside the driver's seat.
   const dx=side*305,dy=119;
@@ -44,7 +44,6 @@ function sleeve(ctx,texture,side,angle,bottom){
   const tx=side*.25*co-.968*si,ty=side*.25*si+.968*co;
   const bx=wx+reach*tx,by=wy+reach*ty;
   const cx=ex-side*28,cy=ey-Math.min(185,(ey-wy)*.38);
-  const sections=12;
   let previous;
   for(let i=0;i<=sections;i++){
     const t=i/sections,u=1-t;
@@ -54,70 +53,66 @@ function sleeve(ctx,texture,side,angle,bottom){
     const vy=u*u*(by-wy)+2*t*u*(cy-by)+t*t*(ey-cy);
     const half=(46+11*Math.min(1,t*5)+24*Math.sin(t*Math.PI*.55))/Math.max(.01,Math.hypot(vx,vy));
     const joint={left:{x:x-vy*half,y:y+vx*half},right:{x:x+vy*half,y:y-vx*half}};
-    if(previous&&Math.min(previous.left.y,previous.right.y,joint.left.y,joint.right.y)<bottom+1)
+    if(strip){
+      strip.setXYZ(i*2,joint.left.x-HUB_X,joint.left.y-HUB_Y,0);
+      strip.setXYZ(i*2+1,joint.right.x-HUB_X,joint.right.y-HUB_Y,0);
+    }else if(previous&&Math.min(previous.left.y,previous.right.y,joint.left.y,joint.right.y)<bottom+1)
       fabric(ctx,texture,previous,joint,i-1,sections);
     previous=joint;
   }
-}
-
-function instruments(c,d,speed,gear,lamps){
-
-  c.fillStyle='#0a151a';c.fillRect(259,127,249,108);
-  c.fillStyle='#1a2b31';c.fillRect(259,127,249,19);
-  c.font='bold 12px monospace';c.textAlign='left';c.fillStyle=tint;
-  c.fillText(d.car.model.toUpperCase(),267,141);
-  c.textAlign='right';c.fillStyle=INK;
-  c.fillText(d.drs?'DRS':d.boost?'DEPLOY':Math.round(d.energy*100)+'% ERS',499,141);
-  c.fillStyle='#445458';c.fillRect(334,153,1,56);
-  c.textAlign='center';c.font='bold 51px sans-serif';c.fillStyle=INK;c.fillText(gear,298,199);
-  c.font='bold 52px monospace';c.fillText(speed,421,199);
-  c.fillStyle=MUTED;c.font='bold 10px monospace';
-  c.fillText(d.manual?'MANUAL':'GEAR',298,211);c.fillText('KM/H',421,211);
-  for(const [x,title,value,color] of [[266,'BRK',d.braking,'#ff826b'],[386,'THR',d.throttle,'#92e6b3']]){
-    c.fillStyle=MUTED;c.textAlign='left';c.fillText(title,x,228);
-    c.fillStyle='#2e4146';c.fillRect(x+25,222,83,5);
-    c.fillStyle=color;c.fillRect(x+25,222,83*value,5);
-  }
-  for(let i=0;i<lamps;i++){
-    c.fillStyle=d.car.gears===1?'#76d8fc':i<5?'#77efa2':i<8?'#ffd265':'#ff6662';
-    c.beginPath();c.arc(292+i*17.9,111,4,0,Math.PI*2);c.fill();
-  }
+  if(strip)strip.needsUpdate=true;
 }
 
 export class Cockpit {
   static async create(){
     const [cell,wheel,suit]=await Promise.all(['driver-cell','handwheel','nomex'].map(artwork));
     document.querySelector('.driver-cell').style.backgroundImage='url("'+cell.src+'")';
-    return new Cockpit(wheel,suit);
+    return new Cockpit(wheel,suit,cell);
   }
-  constructor(wheel,suit){
-    this.suit=suit;
+  constructor(wheel,suit,cell){
+    this.suit=suit;this.cell=cell;this.wheel=wheel;
     this.root=document.getElementById('cockpit');
+    this.root.style.transform='';
     this.canvas=document.getElementById('driverRig');
-    this.ctx=this.canvas.getContext('2d');
+    this.ctx=this.canvas.getContext('2d',{willReadFrequently:true});
     this.hub=document.getElementById('wheelAssembly');
+    this.setPage(0);
     this.hub.style.backgroundImage='url("'+wheel.src+'")';
-    this.display=this.hub.querySelector('canvas').getContext('2d');
+    this.display=this.hub.querySelector('canvas').getContext('2d',{willReadFrequently:true});
   }
+  setPage(page){
+    this.page=page;
+    const title=pages[page]+' · Change wheel display (M)';
+    const button=document.getElementById('wheelPage');button.setAttribute('aria-label',title);
+  }
+  nextPage(){this.setPage((this.page+1)%pages.length);}
   resize(w,h){
     const cw=Math.min(w,h*1.4),ch=h*.67,ratio=Math.min(devicePixelRatio||1,1.75);
     this.canvas.width=Math.ceil(cw*ratio);this.canvas.height=Math.ceil(ch*ratio);
     this.canvas.style.width=cw+'px';this.canvas.style.height=ch+'px';
     this.scale=Math.min(h*.00106,w/875)*ratio;
     this.hubY=(ch-h*.185)*ratio;
-    const scale=this.scale/ratio;
+    const scale=this.pixels=this.scale/ratio;
     this.hub.style.width=768*scale+'px';this.hub.style.height=314*scale+'px';
     this.hub.style.left=(w/2-HUB_X*scale)+'px';this.hub.style.top=(h*.815-(HUB_Y-88)*scale)+'px';
-    this.height=h;this.previous=null;this.angle=Infinity;
+    this.width=w;this.height=h;this.previous=null;this.angle=Infinity;
   }
-  draw(d,eye,light){
-    const angle=1.92*Math.tanh(d.suspension.steerAngle*9.2/1.92);
-    const speed=Math.round(d.speed*3.6),gear=d.reverse?'R':d.car.gears===1?'D':String(d.gear);
-    const fraction=clamp((d.engineRPM-9200)/2940,0,1);
-    const lamps=Math.round(11*fraction);
-    const pose=[speed,gear,lamps,Math.round(d.throttle*100),Math.round(d.braking*100),d.drs,d.boost,d.manual,Math.round(d.energy*100)];
-    this.root.style.transform='translate3d('+eye.cellX*this.height+'px,'+eye.cellY*this.height+'px,0)';
-    const brightness=Math.round(100*(.70+.30*light));
+  draw(d,eye,light,game,world){
+    const gpu=world?.mirrors?(world.interior??=new Interior(world,this,sections)):null;
+    if(gpu!==this.gpu){
+      this.root.classList.toggle('lit',!!gpu);
+      this.soft=document.getElementById('race').classList.contains('soft-halo');
+      this.gpu=gpu;this.angle=Infinity;
+    }
+    const angle=d.directWheel?1.92*clamp(d.suspension.steerAngle/.40,-1,1):
+      1.92*Math.tanh(d.suspension.steerAngle*9.2/1.92);
+    const pose=readings(d,game,this.page);
+    // The lightweight cockpit uses CSS artwork instead of a texture with
+    // clamped borders. Allow for head travel at the edges of the screen.
+    const x=eye.cellX*this.height,limit=this.width*.011;
+    this.root.style.transform='translate3d('+(gpu?x:clamp(x,-limit,limit))+'px,'+eye.cellY*this.height+'px,0)'+
+      (gpu?'':' scale(1.024,1.032)');
+    const brightness=gpu?100:Math.round(100*(.70+.30*light));
     if(this.brightness!==brightness){
       this.root.style.filter='brightness('+brightness+'%)';
       this.brightness=brightness;
@@ -125,16 +120,20 @@ export class Cockpit {
     if(Math.abs(this.angle-angle)>=.001){
       this.angle=angle;this.hub.style.transform='rotate('+angle+'rad)';
       const {ctx:c,canvas,scale}=this;
-      c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
-      c.setTransform(scale,0,0,scale,canvas.width/2-HUB_X*scale,this.hubY-HUB_Y*scale);
+      if(!gpu){
+        c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
+        c.setTransform(scale,0,0,scale,canvas.width/2-HUB_X*scale,this.hubY-HUB_Y*scale);
+      }
       const bottom=HUB_Y+(canvas.height-this.hubY)/scale;
-      sleeve(c,this.suit,-1,angle,bottom);sleeve(c,this.suit,1,angle,bottom);
+      sleeve(c,this.suit,-1,angle,bottom,gpu?.arms[0]);
+      sleeve(c,this.suit,1,angle,bottom,gpu?.arms[1]);
     }
+    gpu?.draw(world,d,eye,this,light);
     if(!this.previous||pose.some((v,i)=>v!==this.previous[i])){
       this.previous=pose;
       this.display.setTransform(2,0,0,2,-259*2,-104*2);
       this.display.clearRect(259,104,250,132);
-      instruments(this.display,d,String(speed),gear,lamps);
+      instruments(this.display,pose);
     }
   }
 }

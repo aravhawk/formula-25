@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {IDBFactory} from 'fake-indexeddb';
 import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.js';
 import {Circuit} from '../src/circuit.js';
-import {captureGame,restoreGame,validateCheckpoint} from '../src/checkpoint.js';
+import {captureGame,restoreGame,restoreSession,validateCheckpoint} from '../src/checkpoint.js';
 import {RaceStore,SaveConflict} from '../src/save-store.js';
 import {recordResult} from '../src/championship.js';
 import {SessionSaves,loadRace} from '../src/session-saves.js';
@@ -54,7 +54,10 @@ test('Final page copy preserves typed arrays, tyre history and infinite sector t
   const restored=new FlyingLap(track,event);restoreGame(restored,(await open().load()).snapshot.game);
   assert.deepEqual(captureGame(restored),captureGame(game));
   assert.equal(restored.drsZone,track.zones[0]);
-  assert.equal(restored.bestSectors[0],Infinity);assert(restored.player.used.has('MEDIUM'));
+  assert.equal(restored.bestSectors[0],Infinity);
+  assert.equal(restored.player.tyre,'SOFT');
+  assert.deepEqual(restored.player.used,new Set([restored.player.tyre]));
+  for(const key of ['flat','disc','wear'])assert(restored.player.tyres[key] instanceof Float64Array);
 });
 
 test('Stale writes, discarded sessions and older final copies cannot replace a newer checkpoint',async()=>{
@@ -150,4 +153,12 @@ test('A completed Sprint preserves its classification and can be acknowledged on
   assert.deepEqual(restored.classification(),game.classification());
   assert.equal(restored.classification().reduce((sum,row)=>sum+row.points,0),36);
   await open().commit('sprint',null);assert.equal(await open().load(),null);
+});
+
+test('Legacy saves keep their timing but cannot restore an external viewpoint',()=>{
+  const save=savedGame(new GrandPrix(track,event,3)),session={eye:{fovName:'normal'}};
+  save.cockpit.camera='chase';save.cockpit.eye.lookIn=.035;
+  restoreSession(session,validateCheckpoint(save));
+  assert.equal(session.camera,undefined);assert.equal(session.eye.lookIn,.035);
+  assert.equal(session.eye.fovName,'normal');
 });

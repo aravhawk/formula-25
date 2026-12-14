@@ -1,5 +1,4 @@
 import * as T from 'three';
-import {mod} from './data.js';
 import {AXLES,HALF_TRACK} from './suspension.js';
 
 // Stamped on the road plane in world space. Marks stay where the driver locked up.
@@ -14,6 +13,7 @@ export class TyreMarks{
     const {mesh,cursor,last}=this;
     return {cursor,last,count:mesh.count,matrices:mesh.instanceMatrix.array.slice(0,mesh.count*16)};
   }
+  clear(){this.cursor=0;this.last.fill(null);this.mesh.count=0;}
   restore({cursor,last,count,matrices}){
     if(count>this.mesh.instanceMatrix.count||matrices.length!==count*16)return;
     this.cursor=cursor;this.last=last;this.mesh.count=count;
@@ -42,26 +42,5 @@ export class TyreMarks{
       this.mesh.count=Math.min(this.mesh.count+1,this.mesh.instanceMatrix.count);
       this.mesh.instanceMatrix.needsUpdate=true;
     }
-  }
-}
-
-export class Floodlights{
-  constructor(scene,track){
-    this.track=track;
-    this.lights=Array.from({length:5},(_,i)=>{
-      const light=new T.PointLight(i%2?0xe9f1ff:0xffeed1,550,74,2);
-      scene.add(light);return light;
-    });
-  }
-  update(distance){
-    const t=this.track,station=Math.floor(mod(distance,t.length)/48)*48;
-    if(this.station===station)return;
-    this.station=station;
-    // Match the poles after wrapping at the timing line, including the short last interval.
-    const count=Math.ceil(t.length/48);
-    this.lights.forEach((l,i)=>{
-      const k=mod(Math.round(station/48)+i-1,count),s=k*48,side=k%2?1:-1;
-      l.position.set(...t.position(s,side*(t.wallAt(s,side)+1.4),11.6));
-    });
   }
 }

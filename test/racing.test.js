@@ -17,7 +17,10 @@ test('Season has 24 different 2025 tracks and complete rosters',()=>{
 });
 for(const e of events)test('Classified race at '+e.city,()=>{
  const g=create(e);for(let i=0;i<STEP**-1*350&&g.state!=='finished';i++)g.tick(STEP,control(g));
- assert.equal(g.state,'finished');g.settle();assert(g.ai.every(c=>c.finishTime!==null));
+ assert.equal(g.state,'finished');
+ const flag=()=>[g.raceTime,g.clock,g.player.distance,g.player.offset,g.player.speed,g.player.damage,g.message];
+ const before=flag();g.settle();assert(g.ai.every(c=>c.finishTime!==null));
+ assert.deepEqual(flag(),before,'classifying the field should preserve the player at the flag');
  const results=g.classification();assert.equal(results.length,20);assert.equal(results.reduce((s,c)=>s+c.points,0),101);
  assert.equal(g.player.completed,1);assert(g.player.lapTimes[0]>50);
 });

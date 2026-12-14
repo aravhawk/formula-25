@@ -1,4 +1,5 @@
 // Console-style menu input: focus moves with arrows, D-pad or stick, and the hint bar follows the device in use.
+import {gainFor} from './levels.js';
 import {read,write} from './data.js';
 import {activePad,padLabels} from './gamepad.js';
 // The pad family is kept between visits so the right button names show before the first press.
@@ -14,22 +15,26 @@ const arm=()=>{armed=true;};
 addEventListener('pointerdown',event=>{arm();noteDevice(event.pointerType==='touch'?'touch':'keys');delete document.documentElement.dataset.nav;},true);
 addEventListener('keydown',()=>{arm();noteDevice('keys');},true);
 export function blip(kind='move'){
-  if(!armed||read('mute',false))return;
+  const volume=gainFor('master')*gainFor('menu');
+  if(!volume||!armed||read('mute',false))return;
   try{
     sound??=new AudioContext();
     const now=sound.currentTime,gain=sound.createGain(),tone=sound.createOscillator();
     tone.type='triangle';tone.frequency.setValueAtTime(kind==='ok'?660:kind==='back'?330:1180,now);
     if(kind==='ok')tone.frequency.exponentialRampToValueAtTime(990,now+.09);
-    gain.gain.setValueAtTime(kind==='move'?.018:.035,now);gain.gain.exponentialRampToValueAtTime(.0001,now+(kind==='move'?.05:.14));
+    gain.gain.setValueAtTime((kind==='move'?.018:.035)*volume,now);gain.gain.exponentialRampToValueAtTime(.0001,now+(kind==='move'?.05:.14));
     tone.connect(gain).connect(sound.destination);tone.start(now);tone.stop(now+.16);
   }catch{}
 }
-const visible=scope=>[...scope.querySelectorAll('button:not(:disabled),a[href],summary')].filter(el=>el.getClientRects().length);
+const visible=scope=>[...scope.querySelectorAll('button:not(:disabled),a[href],summary,.audio-mix input[type=range]')].filter(el=>el.getClientRects().length);
 // Move focus to the nearest control in the pressed direction.
 export function moveFocus(scope,dx,dy){
   const list=visible(scope),current=list.includes(document.activeElement)?document.activeElement:null;
   document.documentElement.dataset.nav='1';
   if(!current){(list.find(el=>el.matches('[data-first]'))||list[0])?.focus();return;}
+  if(dx&&current.matches('.audio-mix input[type=range]')){
+    current.stepUp(dx);current.dispatchEvent(new Event('input'));return;
+  }
   const a=current.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;
   let best,score=Infinity;
   for(const el of list){
@@ -47,7 +52,7 @@ export function moveFocus(scope,dx,dy){
 // Poll the gamepad every frame so a press that paused the race is not read again as a menu press.
 export function watchGamepad(inMenu,act){
   let last=[],repeatAt=0,heldDirection='';
-  const names={0:'ok',1:'back',3:'controls',4:'tabPrev',5:'tabNext',6:'circuitPrev',7:'circuitNext',9:'start'};
+  const names={0:'ok',1:'back',2:'telemetry',3:'controls',4:'tabPrev',5:'tabNext',6:'circuitPrev',7:'circuitNext',9:'start'};
   const poll=now=>{
     requestAnimationFrame(poll);
     const pad=activePad();if(!pad)return;
