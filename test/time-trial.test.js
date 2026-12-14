@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {setupCircuit,STEP} from '../src/racing.js';
-import {TimeTrial,ghostTime,ghostPose,personalBest} from '../src/time-trial.js';
-import {captureGame,restoreGame} from '../src/checkpoint.js';
+import {Circuit} from '../src/circuit.ts';
+import {setupCircuit,STEP} from '../src/racing.ts';
+import {TimeTrial,ghostTime,ghostPose,personalBest} from '../src/time-trial.ts';
+import {captureGame,restoreGame} from '../src/checkpoint.ts';
 import {control} from './driver.js';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));

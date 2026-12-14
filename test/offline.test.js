@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runInNewContext} from 'node:vm';
-import {flag} from '../src/assets.js';
-import config from '../vite.config.js';
+import {flag} from '../src/assets.ts';
+import config from '../vite.config.ts';
 
 // Exercise the script the build actually installs. The mock cache keeps the
 // request URLs so a new circuit asset can't silently disappear offline.

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildReport,crc32,dualsense,effects} from '../src/dualsense.js';
+import {buildReport,crc32,dualsense,effects} from '../src/dualsense.ts';
 test('CRC-32 matches the standard check value',()=>{assert.equal(crc32(new TextEncoder().encode('123456789')),0xCBF43926);});
 const force=e=>e[3]+e[4]*2**8+e[5]*2**16+e[6]*2**24;
 const zone=(e,i)=>Math.floor(force(e)/2**(3*i))&7;

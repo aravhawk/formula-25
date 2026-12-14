@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {formatTime} from '../src/data.js';
-import {GrandPrix,setupCircuit,STEP} from '../src/racing.js';
-import {passingCars} from '../src/audio.js';
-import {DriverView,lenses} from '../src/driver-view.js';
-import {recordCrossing,interval,qualifyingField} from '../src/timing.js';
-import {surfaceAt} from '../src/surface.js';
-import {CourseClearance} from '../src/course-clearance.js';
-import {comparison} from '../src/hud.js';
+import {Circuit} from '../src/circuit.ts';
+import {formatTime} from '../src/data.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
+import {passingCars} from '../src/audio.ts';
+import {DriverView,lenses} from '../src/driver-view.ts';
+import {recordCrossing,interval,qualifyingField} from '../src/timing.ts';
+import {surfaceAt} from '../src/surface.ts';
+import {CourseClearance} from '../src/course-clearance.ts';
+import {comparison} from '../src/hud.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const events=json('calendar'),australia=events[0];

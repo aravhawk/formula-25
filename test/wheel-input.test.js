@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {WheelInput,wheelLabel,clearWheelButton,assignedWheel,bindWheelButton,movement,neutral,pressedButton,validWheel} from '../src/wheel-input.js';
-import {activePad} from '../src/gamepad.js';
-import {Drive,FIXED_STEP} from '../src/physics.js';
-import {RB21} from '../src/data.js';
-import {Circuit} from '../src/circuit.js';
-import {setupCircuit} from '../src/racing.js';
+import {WheelInput,wheelLabel,clearWheelButton,assignedWheel,bindWheelButton,movement,neutral,pressedButton,validWheel} from '../src/wheel-input.ts';
+import {activePad} from '../src/gamepad.ts';
+import {Drive,FIXED_STEP} from '../src/physics.ts';
+import {RB21} from '../src/data.ts';
+import {Circuit} from '../src/circuit.ts';
+import {setupCircuit} from '../src/racing.ts';
 import {readFileSync} from 'node:fs';
 
 const device=(id,axes,index=0)=>({id,axes,index,mapping:'',connected:true,buttons:Array.from({length:14},()=>({value:0}))});

@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {parseArgs} from 'node:util';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,setupCircuit,STEP} from '../src/racing.js';
-import {conditions} from '../src/setup.js';
-import {DRIVER,formatTime} from '../src/data.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
+import {conditions} from '../src/setup.ts';
+import {DRIVER,formatTime} from '../src/data.ts';
 import {control} from '../test/driver.js';
 
 const {values,positionals}=parseArgs({allowPositionals:true,options:{

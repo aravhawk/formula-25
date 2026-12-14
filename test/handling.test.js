@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/racing.js';
-import {contain} from '../src/contact.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/racing.ts';
+import {contain} from '../src/contact.ts';
 import {control} from './driver.js';
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const events=json('calendar'),circuit=round=>setupCircuit(new Circuit(json(String(round).padStart(2,'0'))),events[round-1]);

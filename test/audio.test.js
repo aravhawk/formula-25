@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {CYCLE_HZ,pressureWave} from '../src/exhaust.js';
-import {normalizeLevels,levels,gainFor,saveLevels} from '../src/levels.js';
-import {soundCheck} from '../src/mixer.js';
-import {Circuit} from '../src/circuit.js';
-import {setupCircuit} from '../src/racing.js';
-import {passingCars} from '../src/audio.js';
+import {CYCLE_HZ,pressureWave} from '../src/exhaust.ts';
+import {normalizeLevels,levels,gainFor,saveLevels} from '../src/levels.ts';
+import {soundCheck} from '../src/mixer.ts';
+import {Circuit} from '../src/circuit.ts';
+import {setupCircuit} from '../src/racing.ts';
+import {passingCars} from '../src/audio.ts';
 
 function amplitude(samples,hz,rate){
   let x=0,y=0;

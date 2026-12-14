@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {IDBFactory} from 'fake-indexeddb';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.js';
-import {Circuit} from '../src/circuit.js';
-import {captureGame,restoreGame,restoreSession,validateCheckpoint} from '../src/checkpoint.js';
-import {RaceStore,SaveConflict} from '../src/save-store.js';
-import {recordResult} from '../src/championship.js';
-import {SessionSaves,loadRace} from '../src/session-saves.js';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
+import {Circuit} from '../src/circuit.ts';
+import {captureGame,restoreGame,restoreSession,validateCheckpoint} from '../src/checkpoint.ts';
+import {RaceStore,SaveConflict} from '../src/save-store.ts';
+import {recordResult} from '../src/championship.ts';
+import {SessionSaves,loadRace} from '../src/session-saves.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
@@ -21,6 +21,30 @@ function browser(){
   const storage={getItem:key=>local.get(key),setItem:(key,v)=>local.set(key,v),removeItem:key=>local.delete(key)};
   return ()=>new RaceStore(database,()=>storage);
 }
+
+test('A grid save keeps the slot, fitted tyres and unmeasured telemetry through lights out',()=>{
+  // Version 1 saves omit readings that have not been sampled. Emitting
+  // empty class fields for them would change the structured clone.
+  for(const slot of [0,9,19]){
+    const race=()=>new GrandPrix(track,event,3,'race',slot,{weather:'clearing',tyre:'WET'});
+    const g=race(),snapshot=structuredClone(captureGame(g)),restored=race();
+    assert.equal(snapshot.cars[slot].id,g.player.id);
+    assert.equal(snapshot.cars[slot].state.tyre,'WET');
+    assert(!Object.hasOwn(snapshot.race,'intervalAhead'));
+    assert(!Object.hasOwn(snapshot.race,'drsIn'));
+    for(const {state} of snapshot.cars){
+      assert(!Object.hasOwn(state,'oldDistance'));
+      assert(!Object.hasOwn(state,'oldOffset'));
+    }
+    restoreGame(restored,snapshot);
+    assert.equal(restored.players[slot],restored.player);
+    assert(!restored.ai.includes(restored.player));
+    for(let i=0;i<720;i++){g.tick(STEP,drive);restored.tick(STEP,drive);}
+    assert.equal(restored.state,'race');
+    assert(restored.players.every(car=>Number.isFinite(car.oldDistance)&&Number.isFinite(car.oldOffset)));
+    assert.deepEqual(captureGame(restored),captureGame(g));
+  }
+});
 
 test('Recovery of all 20 cars gives identical subsequent physics, timing and race order',async()=>{
   const game=new GrandPrix(track,event,3,'race',2);

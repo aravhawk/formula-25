@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {brakingCue,proximity,distanceBoards,guideSpeed,lineSpan} from '../src/race-guide.js';
+import {Circuit} from '../src/circuit.ts';
+import {brakingCue,proximity,distanceBoards,guideSpeed,lineSpan} from '../src/race-guide.ts';
 
 test('The guide follows a diagonal line up a bank and through a yaw wrap',()=>{
   const a={x:0,z:0,y:1,nx:1,nz:0,line:-1,bank:.05};

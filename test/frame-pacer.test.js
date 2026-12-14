@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {FramePacer} from '../src/frame-pacer.js';
+import {FramePacer} from '../src/frame-pacer.ts';
 
 // A vsynced display: a frame is shown on the first refresh after the GPU finishes it.
 function drive(pacer,refresh,cost,seconds=90){

@@ -7,13 +7,19 @@
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
     "start": "vite preview --host 0.0.0.0 --port 4173",
-    "test": "node --test"
+    "typecheck": "tsc --noEmit",
+    "simulate": "node --experimental-strip-types scripts/race-distance.mjs",
+    "test": "node --experimental-strip-types --test"
   },
   "dependencies": {
     "three": "0.180.0"
   },
   "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/three": "0.180.0",
+    "@types/w3c-web-hid": "1.0.7",
     "fake-indexeddb": "6.2.4",
+    "typescript": "7.0.2",
     "vite": "7.3.8"
   },
   "description": "Cockpit racing simulator for the 2025 Formula 1 season",

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Triggers} from '../src/triggers.js';
+import {Triggers} from '../src/triggers.ts';
 
 const dt=1/60;
 const drive=()=>({speed:60,rpm:.5,throttle:0,braking:0,gear:3,longitudinalG:0,wheelspin:0,hit:0,tyres:{locked:new Float64Array(4)}});

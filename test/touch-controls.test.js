@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {TouchControls,pedalPressure,thumbSteer} from '../src/touch-controls.js';
+import {TouchControls,pedalPressure,thumbSteer} from '../src/touch-controls.ts';
 
 test('Thumb steering passes through centre with a dead zone and finer adjustment around straight ahead',()=>{
   for(const x of [104,110,116])assert(Math.abs(thumbSteer(x,10,200))===0);

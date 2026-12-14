@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.js';
-import {captureGame,restoreGame} from '../src/checkpoint.js';
-import {scheduledStop} from '../src/pit-lane.js';
-import {conditions} from '../src/setup.js';
-import {tyreMargin} from '../src/tyres.js';
-import {Replay} from '../src/replay.js';
-import {laneWater,clearingPlan,strategyNote,updateWeather,waterAt} from '../src/weather.js';
-import {sprayLoad,thrownWater} from '../src/surface.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
+import {captureGame,restoreGame} from '../src/checkpoint.ts';
+import {scheduledStop} from '../src/pit-lane.ts';
+import {conditions} from '../src/setup.ts';
+import {tyreMargin} from '../src/tyres.ts';
+import {Replay} from '../src/replay.ts';
+import {laneWater,clearingPlan,strategyNote,updateWeather,waterAt} from '../src/weather.ts';
+import {sprayLoad,thrownWater} from '../src/surface.ts';
 import {control} from './driver.js';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {instanceTiles} from '../src/track-mesh.js';
+import {instanceTiles} from '../src/track-mesh.ts';
 
 const transform=(x,y,z,angle,w,h,d)=>new T.Matrix4().compose(
   new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),angle),new T.Vector3(w,h,d));

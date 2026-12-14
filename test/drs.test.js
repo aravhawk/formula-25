@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,setupCircuit,FlyingLap,STEP} from '../src/racing.js';
-import {detect,allowed,updateWing,wingCountdown,moveFlap} from '../src/drs.js';
-import {restoreGame,captureGame} from '../src/checkpoint.js';
-import {Replay} from '../src/replay.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,setupCircuit,FlyingLap,STEP} from '../src/racing.ts';
+import {detect,allowed,updateWing,wingCountdown,moveFlap} from '../src/drs.ts';
+import {restoreGame,captureGame} from '../src/checkpoint.ts';
+import {Replay} from '../src/replay.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const events=json('calendar');

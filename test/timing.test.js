@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.js';
-import {captureGame,restoreGame} from '../src/checkpoint.js';
-import {recordCrossing,recordSectors,interval,bestLap,targetAt,qualifyingBest,qualifyingField} from '../src/timing.js';
-import {comparison} from '../src/hud.js';
-import {readings} from '../src/instruments.js';
-import {reviewTrace} from '../src/lap-review.js';
-import {Replay} from '../src/replay.js';
-import {timingRows} from '../src/race-timing.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
+import {captureGame,restoreGame} from '../src/checkpoint.ts';
+import {recordCrossing,recordSectors,interval,bestLap,targetAt,qualifyingBest,qualifyingField} from '../src/timing.ts';
+import {comparison} from '../src/hud.ts';
+import {readings} from '../src/instruments.ts';
+import {reviewTrace} from '../src/lap-review.ts';
+import {Replay} from '../src/replay.ts';
+import {timingRows} from '../src/race-timing.ts';
 import {control} from './driver.js';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Haptics,LEVELS} from '../src/haptics.js';
+import {Haptics,LEVELS} from '../src/haptics.ts';
 
 const dt=1/60;
 const drive=()=>({speed:0,rpm:0,throttle:0,braking:0,gear:1,longitudinalG:0,lateralG:0,slipF:0,slipR:0,wheelspin:0,hit:0,wallSide:0,

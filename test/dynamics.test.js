@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/racing.js';
-import {energyFlow,motorRequest,STORE,RECOVERY_LIMIT} from '../src/power-unit.js';
-import {captureGame,restoreGame} from '../src/checkpoint.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/racing.ts';
+import {energyFlow,motorRequest,STORE,RECOVERY_LIMIT} from '../src/power-unit.ts';
+import {captureGame,restoreGame} from '../src/checkpoint.ts';
 import {control} from './driver.js';
-import {setupFor,wetGrip} from '../src/setup.js';
-import {waterFilm} from '../src/surface.js';
-import {roadWheelAngle,HALF_TRACK,WHEELBASE,treadVelocity} from '../src/suspension.js';
+import {setupFor,wetGrip} from '../src/setup.ts';
+import {waterFilm} from '../src/surface.ts';
+import {roadWheelAngle,HALF_TRACK,WHEELBASE,treadVelocity} from '../src/suspension.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const event=json('calendar')[15],track=setupCircuit(new Circuit(json('16')),event);

@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {GrandPrix,STEP,setupCircuit} from '../src/racing.js';
-import {captureGame,restoreGame} from '../src/checkpoint.js';
-import {resumeStart,startPrompt} from '../src/launch.js';
-import {assistsFor,choosePreset,drivingSettings,presetName,presets} from '../src/driving.js';
-import {setupFor} from '../src/setup.js';
-import {readings} from '../src/instruments.js';
+import {Circuit} from '../src/circuit.ts';
+import {GrandPrix,STEP,setupCircuit} from '../src/racing.ts';
+import {captureGame,restoreGame} from '../src/checkpoint.ts';
+import {resumeStart,startPrompt} from '../src/launch.ts';
+import {assistsFor,choosePreset,drivingSettings,presetName,presets} from '../src/driving.ts';
+import {setupFor} from '../src/setup.ts';
+import {readings} from '../src/instruments.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);

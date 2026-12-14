@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.js';
-import {setupCircuit,FlyingLap,STEP} from '../src/racing.js';
-import {presets,assistsFor} from '../src/driving.js';
-import {clamp,mod} from '../src/data.js';
-import {lineCurvature} from '../src/pace.js';
-import {wrap} from '../src/physics.js';
+import {Circuit} from '../src/circuit.ts';
+import {setupCircuit,FlyingLap,STEP} from '../src/racing.ts';
+import {presets,assistsFor} from '../src/driving.ts';
+import {clamp,mod} from '../src/data.ts';
+import {lineCurvature} from '../src/pace.ts';
+import {wrap} from '../src/physics.ts';
 import {control} from './driver.js';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));

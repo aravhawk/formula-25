@@ -114,16 +114,17 @@ Open **Telemetry** with T, X / □ or the graph button. Drag through the trace t
 
 ## Build and test the source
 
-Use Node.js 22.12 or newer. Run these commands in the source directory.
+Use Node.js 24 LTS and pnpm 11. Run these commands in the source directory.
 
     pnpm install --frozen-lockfile
+    pnpm run typecheck
     pnpm test
     pnpm run build
     pnpm start
 
 The production preview listens on port 4173. The build in `dist` can also be served with `python3 -m http.server 8080 --directory dist`. The build writes `sw.js`, which caches every file for offline play.
 
-Run `node scripts/race-distance.mjs` for full-length races at all 24 circuits. The reference driver uses DRS and ERS. Add `--passive` to leave both off. For a shorter run, `node scripts/race-distance.mjs --laps 3 --weather clearing 8 18 21` checks three rounds as the track dries. The script runs the simulation without graphics or browser saves and checks classification and sector timing for the whole field.
+Run `pnpm run simulate` for full-length races at all 24 circuits. The reference driver uses DRS and ERS. Add `--passive` to leave both off. For a shorter run, `pnpm run simulate --laps 3 --weather clearing 8 18 21` checks three rounds as the track dries. The script runs the simulation without graphics or browser saves and checks classification and sector timing for the whole field.
 
 ## Data and simulation
 
@@ -151,7 +152,7 @@ The game renders with WebGL 2. A lightweight Canvas view takes over when WebGL 2
 
 | Directory | Contents |
 | --- | --- |
-| `src/` | Simulation, rendering, input and menus |
+| `src/` | Strict TypeScript for the simulation, rendering, input and menus |
 | `public/season/` | Event grids, circuits, reference laps and mapped buildings |
 | `public/assets/` | Cockpit and garage artwork, flags, fonts, textures and environment maps |
 | `scripts/` | Optional data generation and local release launchers |
