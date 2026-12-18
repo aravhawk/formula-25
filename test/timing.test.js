@@ -1,3 +1,5 @@
+import {present} from "./replay.js";
+import {comparison} from "../src/ui/telemetry.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -12,7 +14,7 @@ const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',i
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
 const create=()=>new GrandPrix(track,event,3,'race',2);
 
-test('The qualifying target agrees on the wheel, in the splits and in replay telemetry in all weather',()=>{
+test('The qualifying target agrees in the splits and presented telemetry in all weather',()=>{
   for(const weather of ['dry','damp','rain','clearing']){
     const g=new FlyingLap(track,event,{weather});
     const targets=qualifyingField(track,g.referencePace,{VER:80,NOR:80.125},'race',g.water);
@@ -32,8 +34,9 @@ test('The qualifying target agrees on the wheel, in the splits and in replay tel
     const delta=g.player.lapTimes[0]-targets.NOR;
     assert(g.sectorDelta.every(Number.isFinite));
     assert(Math.abs(g.sectorDelta.reduce((a,b)=>a+b,0)-delta)<1e-7);
-    const trace={points:track.telemetrySpeed.map(reference=>({reference}))};
-    assert(trace.points.every(p=>p.reference>0&&p.reference<405));
+    const state=present(g);
+    for(const digits of [2,3])assert.equal(comparison(state,digits),'P1 '+(delta<0?'−':'+')+Math.abs(delta).toFixed(digits));
+    assert(track.telemetrySpeed.every(v=>v>0&&v<405));
   }
 });
 

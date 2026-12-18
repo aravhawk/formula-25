@@ -1,193 +1,41 @@
 <!doctype html>
-<html lang="en"><head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#05070c">
-<title>Formula 25: Drive the Verstappen RB21 from the cockpit</title>
-<meta name="description" content="Drive Max Verstappen's RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 season. Race 19 AI rivals in a single event or a saved championship.">
-<meta name="robots" content="index, follow, max-image-preview:large">
-<link rel="canonical" href="https://formula.aravhawk.com/">
-<!-- Open Graph. The game is one page with in-page tabs and no routes, so one set of tags covers the whole site. -->
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Formula 25">
-<meta property="og:locale" content="en_US">
-<meta property="og:url" content="https://formula.aravhawk.com/">
-<meta property="og:title" content="Formula 25: Drive the Verstappen RB21 from the cockpit">
-<meta property="og:description" content="Drive Max Verstappen's RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 season. Race 19 AI rivals in a single event or a saved championship.">
-<meta property="og:image" content="https://formula.aravhawk.com/og-image.jpg">
-<meta property="og:image:secure_url" content="https://formula.aravhawk.com/og-image.jpg">
-<meta property="og:image:type" content="image/jpeg">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Formula 25. The view from the RB21 cockpit in Melbourne. 24 circuits, 19 rivals and 6 Sprint weekends.">
-<!-- Twitter card -->
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Formula 25: Drive the Verstappen RB21 from the cockpit">
-<meta name="twitter:description" content="Drive Max Verstappen's RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 season. Race 19 AI rivals in a single event or a saved championship.">
-<meta name="twitter:image" content="https://formula.aravhawk.com/og-image.jpg">
-<meta name="twitter:image:alt" content="Formula 25. The view from the RB21 cockpit in Melbourne. 24 circuits, 19 rivals and 6 Sprint weekends.">
-<!-- Structured data. One page, one game: the site, the game and its author are linked by @id. -->
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@graph": [
-    {
-      "@type": "WebSite",
-      "@id": "https://formula.aravhawk.com/#website",
-      "url": "https://formula.aravhawk.com/",
-      "name": "Formula 25",
-      "description": "Drive Max Verstappen's RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 season. Race 19 AI rivals in a single event or a saved championship.",
-      "inLanguage": "en",
-      "publisher": { "@id": "https://formula.aravhawk.com/#author" }
-    },
-    {
-      "@type": ["VideoGame", "WebApplication"],
-      "@id": "https://formula.aravhawk.com/#game",
-      "url": "https://formula.aravhawk.com/",
-      "name": "Formula 25",
-      "description": "Drive Max Verstappen's RB21 from the cockpit on all 24 circuits of the 2025 Formula 1 season. Race 19 AI rivals in a single event or a saved championship.",
-      "image": "https://formula.aravhawk.com/og-image.jpg",
-      "genre": ["Racing", "Simulation"],
-      "playMode": "SinglePlayer",
-      "gamePlatform": "Web browser",
-      "applicationCategory": "GameApplication",
-      "operatingSystem": "Any",
-      "browserRequirements": "Requires JavaScript and a current web browser",
-      "inLanguage": "en",
-      "isAccessibleForFree": true,
-      "license": "https://opensource.org/licenses/MIT",
-      "isPartOf": { "@id": "https://formula.aravhawk.com/#website" },
-      "author": { "@id": "https://formula.aravhawk.com/#author" }
-    },
-    {
-      "@type": "Person",
-      "@id": "https://formula.aravhawk.com/#author",
-      "name": "Arav Jain",
-      "url": "https://github.com/aravhawk"
-    }
-  ]
-}
-</script>
-<!-- Icons and install. The ico serves crawlers and older browsers, the svg and apple-touch-icon serve current ones. -->
-<link rel="icon" href="/favicon.ico" sizes="32x32 48x48">
-<link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180">
-<link rel="manifest" href="/manifest.webmanifest">
-<meta name="application-name" content="Formula 25">
-<meta name="apple-mobile-web-app-title" content="Formula 25">
-<meta name="color-scheme" content="dark">
-<link rel="stylesheet" href="/assets/fonts.css">
-</head>
-<body>
-<svg hidden><defs><symbol id="i-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol><symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol><symbol id="i-go" viewBox="0 0 24 24"><path d="M3 12h17M14 6l6 6-6 6"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></symbol><symbol id="i-pad" viewBox="0 0 24 24"><path d="M7 8h10a5 5 0 0 1 5 5v1a3 3 0 0 1-5.4 1.8l-1.1-.8h-7l-1.1.8A3 3 0 0 1 2 14v-1a5 5 0 0 1 5-5zM7 10.5v3M5.5 12h3M16 11.5h.01M18 13h.01"/></symbol>
-<symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="2.7"/></symbol>
-<symbol id="i-race" viewBox="0 0 24 24"><path d="M4 22V4m0 1c7-6 10 3 17-1v11c-6 4-11-5-17 1"/><path fill="currentColor" stroke="none" d="M4 5l5.7-2v5.5L4 10.5zm5.7 3.4 5.6 1.8v5.5L9.7 14zm5.6-3.8L21 4v5.5l-5.7.8z"/></symbol>
-<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M6 3h12v6a6 6 0 0 1-12 0zM6 5H2c0 5 2 7 5 7m11-7h4c0 5-2 7-5 7m-5 3v6m-5 0h10"/></symbol>
-<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="14" r="8"/><path d="M9 2h6m-3 0v4m6.5 2 2-2M12 14l3-4"/></symbol>
-<symbol id="i-tuning" viewBox="0 0 24 24"><path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/><circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
-<symbol id="i-chevrons" viewBox="0 0 24 24"><path d="M4 5l7 7-7 7m9-14 7 7-7 7"/></symbol>
-<symbol id="i-down" viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></symbol>
-<symbol id="i-distance" viewBox="0 0 24 24"><path d="M4 6.5A4.5 4.5 0 0 1 8 4h8a6 6 0 0 1 0 12H5m4-4-4 4 4 4M2 10h6"/></symbol>
-<symbol id="i-rivals" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v2m0-17a4 4 0 0 1 0 8m2 3q4 1 4 6"/></symbol>
-<symbol id="i-grid" viewBox="0 0 24 24"><path d="M3 5h7v5H3m0 5h7v5H3m11-10h7v5h-7m0-12h7v2h-7"/></symbol>
-<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20m0-16-1.5 1.5m-13 13L4 20"/></symbol>
-<symbol id="i-rain" viewBox="0 0 24 24"><path d="M6 15a4 4 0 0 1 0-8 6 6 0 0 1 11.6 1A4 4 0 0 1 19 15M11 13l-3 6m8-5-3 7m7-3-1 2"/></symbol>
-<symbol id="i-hud" viewBox="0 0 24 24"><path d="M3 19a10 10 0 1 1 18 0H3zM5 12h1M12 6v1m6 5h1M12 16l4-7"/><circle cx="12" cy="16" r="1"/></symbol>
-<symbol id="i-check" viewBox="0 0 24 24"><path d="M3 12l6 6L21 6"/></symbol>
-<symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
-<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 15A9.5 9.5 0 0 1 9 3a9.5 9.5 0 1 0 12 12z"/></symbol>
-</defs></svg>
-<main id="garage" data-view="race">
- <header class="topbar">
-  <a class="brand" href="#" aria-label="Formula 25 home"><i class="brand-mark"></i>FORMULA<em>25</em></a>
-  <nav id="tabs" aria-label="Main menu"><span class="glyph" data-glyph="tabPrev"></span><button data-view="race">Race</button><button data-view="calendar">Calendar</button><button data-view="standings">Standings</button><button data-view="controls">Controls</button><button data-view="settings">Settings</button><span class="glyph" data-glyph="tabNext"></span></nav>
-  <div class="driver-tag" aria-label="Driver"><img class="flag" src="/assets/flags/nl.svg" alt="Netherlands"><span><strong>Max Verstappen</strong><small>Oracle Red Bull Racing</small></span><b>1</b></div>
- </header>
- <div class="views">
-  <section class="view" id="view-race" aria-label="Race">
-   <div class="hero">
-    <div class="backdrop" aria-hidden="true"><img id="raceArt" src="/assets/paddock-day.webp" fetchpriority="high" alt=""></div>
-    <div class="event-copy">
-     <p class="label"><img id="country" class="flag" alt=""><b id="roundLabel"></b><span id="eventDate"></span></p>
-     <h1><span id="venue"></span><em id="eventTitle">Grand Prix</em></h1>
-     <p class="where"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pin"/></svg><span id="circuitName"></span></p>
-    </div>
-    <div class="event-nav">
-     <button id="prev" class="arrow" aria-label="Previous Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button>
-     <button id="next" class="arrow" aria-label="Next Grand Prix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
-     <button id="chooseMap" class="link">All 24 circuits<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button>
-    </div>
-    <div id="saveBar" hidden><button id="continueSession" hidden></button><button id="discardSession" aria-label="Discard save" title="Discard save" hidden><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div>
-   </div>
-   <div class="dock">
-    <div class="mode-bar">
-     <div class="modes" role="group" aria-label="Race mode">
-      <button id="gpMode" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-race"/></svg>Single race</button>
-      <button id="seasonMode" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg>Championship</button>
-      <button id="trialMode" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg>Time trial</button>
-     </div>
-     <div class="tools">
-      <button id="school" class="link"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg>First drive</button>
-      <button id="tune" class="link"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tuning"/></svg>Car setup</button>
-     </div>
-    </div>
-    <div class="session-grid">
-     <div class="event">
-      <div id="trackMap" class="map" aria-hidden="true"></div>
-      <div><h2 id="city"></h2><p><span id="factLength"></span><span id="factLaps"></span></p><p id="conditions"></p></div>
-     </div>
-     <div class="setup">
-      <div class="option" id="formatWrap" hidden><select id="format" aria-label="Session"><option value="gp">Grand Prix</option><option value="sprint">Sprint</option></select></div>
-      <div class="option" id="distanceWrap"><select id="distance" aria-label="Distance"><option value="1">1 lap</option><option value="3" selected>3 laps</option><option value="half" data-short="50%">50% race</option><option value="full" data-short="Full">Full distance</option></select></div>
-      <div class="option" id="difficultyWrap"><select id="difficulty" aria-label="Rivals"><option value="rookie">Club</option><option value="race" selected>Race</option><option value="expert">Expert</option></select></div>
-      <div class="option" id="gridWrap"><select id="grid" aria-label="Grid"><option value="race">2025 grid</option><option value="qualify">Qualify</option></select></div>
-      <div id="bestLap" hidden><span class="label">Personal best</span><strong id="pbTime"></strong><span id="ghostStatus"></span></div>
-      <div class="option" id="weatherWrap"><select id="weather" aria-label="Weather"><option value="dry">Dry</option><option value="damp">Light rain</option><option value="rain">Heavy rain</option><option value="clearing">Clearing</option></select></div>
-     </div>
-     <button id="start" class="go" disabled></button>
-    </div>
-   </div>
-  </section>
-  <section class="view" id="view-calendar" aria-label="Calendar" hidden><div class="view-head"><h2>2025 calendar</h2><p id="calendarNote"></p></div><div class="cal"><div class="cal-list" id="calList"></div><aside class="cal-detail" id="calDetail" aria-live="polite"></aside></div></section>
-  <section class="view" id="view-standings" aria-label="Standings" hidden><div class="view-head"><div><h2>Driver standings</h2><p id="standingsTag"></p></div><div id="standingsActions"></div></div><div id="standingsBody"></div></section>
-  <section class="view" id="view-controls" aria-label="Controls" hidden><div class="view-head"><h2>Controls</h2><p class="for-keys">Press <kbd>H</kbd> in the cockpit to show these while driving.</p><p class="for-pad">Press <kbd data-pad="select"></kbd> in the cockpit to show these while driving.</p></div><div id="controlsBody"></div></section>
-  <section class="view" id="view-settings" aria-label="Settings" hidden><div class="view-head"><h2>Settings</h2></div><div id="settingsBody"></div></section>
- </div>
- <footer class="hintbar" id="hints"></footer>
-</main>
-<section id="race" aria-label="Race" hidden><div id="viewport"></div><div id="cockpit"><div class="mirror-plate"><canvas class="mirror" width="144" height="82"></canvas><canvas class="mirror right" width="144" height="82"></canvas></div><div class="mirror-focus" aria-hidden="true"><canvas class="mirror magnified" width="420" height="224"></canvas><canvas class="mirror right magnified" width="420" height="224"></canvas></div><div class="driver-cell"></div><canvas id="driverRig" aria-hidden="true"></canvas><div id="wheelAssembly"><button id="wheelPage" aria-label="Change steering wheel display"><canvas width="500" height="264"></canvas></button></div></div>
- <div class="hud pos">
-  <div class="hud-line"><strong id="position"></strong><small id="fieldSize">/ 20</small><b id="driverCode">VER</b></div>
-  <div class="rowtag" id="interval"></div>
- </div>
- <div class="hud lap">
-  <div class="hud-line"><span class="kicker" id="lapNum"></span><span id="sector"></span></div>
-  <div id="lapTime"></div><div id="sectorBars" aria-hidden="true"><i></i><i></i><i></i></div>
- </div>
- <div class="race-actions">
-  <button id="pause" title="Pause" aria-label="Pause race"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pause"/></svg></button>
-  <button id="hudButton" title="Cycle HUD (V)" aria-label="Cycle HUD"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hud"/></svg></button>
-  <button id="mirrorButton" data-drive="mirrors" title="Hold to check mirrors (C)" aria-label="Hold to check mirrors" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v6l-4 2H7l-4-2V7a2 2 0 0 1 2-2ZM6 19h12M12 15v4M6 10l2-2M9 11l3-3"/></svg></button>
- </div>
- <div id="perf" class="perf"></div><div id="saveWarning" role="status" hidden></div>
- <div id="keys" class="keys" aria-label="Controls"></div>
- <div class="keyhint"><span class="for-keys"><kbd>V</kbd> HUD <kbd>M</kbd> Wheel <kbd>C</kbd> Mirrors <kbd>H</kbd> Controls <kbd>Esc</kbd> Pause</span><span class="for-pad"><kbd data-pad="right"></kbd> HUD <kbd data-pad="l3"></kbd> Wheel <kbd data-pad="r3"></kbd> Mirrors <kbd data-pad="select"></kbd> Controls</span></div>
- <div class="hud telemetry">
-  <canvas id="raceMap" width="320" height="198"></canvas>
-  <div id="hudVenue" class="kicker"></div>
-  <div class="status"><span id="tyres"></span><span id="condition"></span></div>
- </div>
- <div class="hud dash">
-  <div class="ers-line"><b id="deploy"></b><strong id="battery"></strong></div>
-  <div class="charge"><i id="energy"></i></div>
- </div>
- <aside id="coach" hidden aria-live="polite"><span class="kicker" id="coachStep"></span><strong id="coachTitle"></strong><span id="coachHint"></span><button id="endPractice">End practice</button></aside>
- <div id="traffic" aria-label="Nearby cars"><i></i><i></i></div>
- <div id="brakeCue" hidden><b></b><span></span></div>
- <div id="startLights" aria-label="Race start lights"></div><div id="radio"></div>
- <div id="shifters" hidden><button data-shift="-1" aria-label="Shift down">−</button><button data-shift="1" aria-label="Shift up">+</button></div>
- <div id="touch"><div><button data-drive="clutch">Clutch</button><button data-drive="left" aria-label="Steer left"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-left"/></svg></button><button data-drive="right" aria-label="Steer right"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-right"/></svg></button></div><div><button data-drive="boost">ERS</button><button data-drive="drs">DRS</button><button data-drive="brake">BRK</button><button data-drive="throttle">THR</button></div></div>
-</section>
-<dialog id="sheet" aria-labelledby="dialogTitle"><div class="screen"><div class="sheet-head"><div><p class="label" id="dialogTag"></p><h2 id="dialogTitle"></h2></div><button id="closeSheet" class="close" aria-label="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-x"/></svg></button></div><div id="sheetBody"></div><div class="hintbar" id="sheetHints"></div></div></dialog>
-<div id="loading" hidden role="status"><div class="load-in"><div class="load-copy"><p class="label" id="loadTag"></p><h2 id="loadTitle"></h2><p id="loadSub"></p><div class="progress"><i></i></div><p class="tip" id="loadTip"></p></div><div id="loadMap" class="map" aria-hidden="true"></div><div class="load-keys"><p class="label">Controls</p><div id="loadKeys" class="keys show"></div></div></div></div>
-<script type="module" src="./src/main.ts"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Formula 25 · Driver seat</title>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand"><i></i> FORMULA <b>25</b></div>
+        <span>2025 SEASON &nbsp; / &nbsp; 24 ROUNDS</span>
+      </header>
+      <section>
+        <div class="info">
+          <label for="round">SELECT CIRCUIT</label>
+          <select id="round"></select>
+          <h1></h1>
+          <p id="name"></p>
+          <div class="stats"></div>
+          <div class="actions">
+            <button id="race">Start race <span>↗</span></button><button id="solo">Flying lap</button>
+          </div>
+          <p id="error" role="alert"></p>
+        </div>
+        <figure>
+          <svg role="img" aria-label="Circuit layout"></svg>
+          <figcaption></figcaption>
+        </figure>
+      </section>
+      <footer>
+        <div><b>DRIVE</b> WASD / Arrows &nbsp; · &nbsp; Left stick + L2 / R2</div>
+        <div><b>ERS</b> Shift / Cross &nbsp; &nbsp; <b>DRS</b> E / Triangle</div>
+        <div><b>EXIT</b> Esc</div>
+      </footer>
+    </main>
+    <canvas id="track" hidden></canvas>
+    <aside hidden></aside>
+    <script type="module" src="/src/app/main.ts"></script>
+  </body>
+</html>

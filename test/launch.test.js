@@ -1,3 +1,5 @@
+import {present} from "./replay.js";
+import {comparison,status} from "../src/ui/telemetry.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -33,7 +35,7 @@ test('A manual grid waits for the clutch and the field leaves when all five ligh
   assert.match(startPrompt(g,'Space'),/Hold Space/);
   run(g,380,{throttle:1,digital:true,clutch:true});
   assert.equal(g.lights,5);assert(Math.abs(d.engineRPM-9612)<2);
-  assert.equal(d.clutchHeld?"CLUTCH":"",'CLUTCH');
+  assert.equal(status(present(g)),'CLUTCH');
   assert.match(startPrompt(g,'Space'),/Release at lights out/);
   for(let i=0;i<500&&g.state!=='race';i++)g.tick(STEP,hold);
   assert.equal(g.lights,0);assert.equal(g.state,'race');
@@ -93,7 +95,7 @@ test('Presets and live bias preserve driver choices independently of graphics an
   assert.equal(local.size,7);
   const g=race();g.adjustBias(-1);
   assert.equal(g.player.bias,61);assert.equal(setupFor({bias:g.player.bias}).bias,61);
-  assert.equal("BB "+g.player.bias+"%",'BB 61%');
+  assert.equal(comparison(present(g)),'BB 61%');
   for(let i=0;i<25;i++)g.adjustBias(1);
   assert.equal(g.player.bias,65);g.adjustBias();assert.equal(g.player.bias,56);
 });

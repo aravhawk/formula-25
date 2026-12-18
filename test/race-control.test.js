@@ -1,3 +1,5 @@
+import {present} from "./replay.js";
+import {comparison,status} from "../src/ui/telemetry.ts";
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -26,7 +28,7 @@ test('Local yellows react to a stopped car across the timing line and clear afte
   assert.equal(obstruction(g,d.distance),107);assert.equal(obstruction(g,r.distance,r),Infinity);
   assert.equal(obstruction(g,l-410),Infinity);
   assert.match(flagMessage(g),/110 m/);
-  assert.equal(g.flag.toUpperCase(),'YELLOW');
+  assert.equal(status(present(g)),'YELLOW');
   r.speed=30;g.raceTime+=1;g.decide();
   assert.equal(g.flag,'green');
   g.raceTime+=2;g.decide();assert.equal(g.flag,'');
@@ -46,7 +48,7 @@ test('A local yellow closes DRS for either car, slowing approaching rivals and p
   assert(!r.drs);assert(r.targetSpeed<pace);replay.record(g);
   const scene=replay.scene(g);replay.seek(scene,0);
   assert.equal(scene.flag,'yellow');assert(scene.ai[0].incident);
-  assert.equal(scene.flag.toUpperCase(),'YELLOW');
+  assert.equal(status(scene),'YELLOW');
   replay.seek(scene,replay.duration);assert(scene.player.incident);assert(!scene.ai[0].incident);
 });
 
@@ -69,7 +71,7 @@ test('A single wheel still touching the line keeps the qualifying lap alive, eve
   d.bodyYaw=.22;assert(!outside(track,d));
   d.offset*=-1;assert(!outside(track,d));
   d.bodyYaw=0;g.tick(STEP);
-  assert.equal(g.invalid,'Track limits');assert.equal(g.invalid?"Lap invalid":"",'Lap invalid');
+  assert.equal(g.invalid,'Track limits');assert.equal(comparison(present(g)),'Lap invalid');
   d.offset=0;g.tick(STEP);assert(g.invalid);
   const practice=new FlyingLap(track,event);practice.practice=true;
   practice.player.contacts=1;practice.tick(STEP);assert.equal(practice.invalid,'');

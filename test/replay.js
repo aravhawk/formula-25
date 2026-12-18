@@ -23,3 +23,8 @@ export class Replay {
     return state.player;
   }
 }
+
+export function present(game) {
+  const s = new Recorder().capture(game, game.raceTime);
+  return interpolate(s, s, 1);
+}
