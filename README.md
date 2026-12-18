@@ -81,7 +81,7 @@ Check the live steering, throttle and brake bars. Select a function, then press 
 
 Open **Audio mix** in Settings or from pause. Change the master level, engine and gearbox, rivals, road and weather or menu sounds. Use the sliders, arrow keys or D-pad. **Preview** in the garage simulates a pass using the selected circuit’s recorded speeds. Once you have driven for a few seconds, Preview from pause plays back up to eight seconds of your own drive without advancing the race. Levels are saved as you change them.
 
-The onboard audio is synthesised. Two pressure waveforms model the intake and exhaust of a six-cylinder engine. Listen for the rev blip on downshifts, the turbo when you lift, spray and tyre scrub, a rival drawing alongside and the sound reflecting back from the Monaco tunnel walls.
+The onboard audio is synthesised. An AudioWorklet generates six firing events per two crank revolutions, turbo spool, wastegate release and electric drive or regeneration. Intake and exhaust pressure loops provide additional texture and take over if the worklet cannot load. Listen for the rev blip on downshifts, the turbo when you lift, spray and tyre scrub, a rival drawing alongside and the sound reflecting back from the Monaco tunnel walls.
 
 ### Reading the cockpit
 
@@ -146,7 +146,40 @@ The player car has the detailed physics model. AI cars follow a speed and lane m
 
 ### Graphics
 
-The game renders with WebGL 2. A lightweight Canvas view takes over when WebGL 2 cannot start or keeps losing its context. The 3D scene uses environment lighting, local shadows, a rear scene capture for the mirrors, wet reflections, spray, visor droplets and trackside floodlights. Quality settings adjust resolution and effects. The cockpit combines rendered geometry with shaded artwork and live instruments. Adaptive resolution targets an 8.33 ms frame on high-refresh displays. The HUD reports average presented fps and the 95th-percentile frame interval.
+WebGL 2 draws the cockpit and track from the same driver eye point. The wheel, gloves and paddles rotate together. Each forearm follows its wrist while its elbow stays beside the seat. Press **M** to cycle OLED pages. The two mirrors use outward crops of one live rear capture. The lightweight Canvas view still works when WebGL 2 is unavailable.
+
+Auto selects Mobile / Low on coarse pointers and software renderers, or High on other devices. Every tier adapts resolution to measured frame time. The Graphics settings can override Auto.
+
+| Quality | Pixel budget | Sun map | Local paint probe | HDR AA |
+| --- | ---: | ---: | ---: | --- |
+| Mobile / Low | 1.6 MP | Off | Off | Off |
+| Medium | 2.5 MP | 1024 | Off | Temporal |
+| High | 4.2 MP | 2048 | 64 | Temporal |
+| Ultra | 8.3 MP | 3840 | 128 | Temporal + 2× MSAA |
+| Extreme | 14.7 MP | 3840 | 256 | Temporal + 4× MSAA |
+
+Hardware support limits HDR and multisampling. Night and heavy rain omit direct sun shadows. The software renderer caps Low at 285,000 pixels. High-refresh displays cap Medium and High at 2.5 MP.
+
+### Rebuild the models and textures
+
+The game ships the generated files. To regenerate them, use Blender 4.5 LTS with its bundled glTF exporter, NumPy and a system `libwebp`. Run from the checkout root.
+
+    blender -b --python-exit-code 1 -P tools/blender/garage.py
+    blender -b --python-exit-code 1 -P tools/blender/bake.py
+
+The generator uses metres, Y up and negative Z forward. The driver, rival and circuit GLBs use Draco compression. Three adds the liveries, moving parts and telemetry at runtime. The bake selects OptiX, CUDA or CPU in that order. Cycles bakes occlusion from a periodic weave. Its height field supplies slopes and curvature. The WebP channels store linear data, including seeded radial brake wear.
+
+The small pnpm patch removes the second copy of WebGPU global declarations imported by the Three loader types. TypeScript 7 supplies these through the DOM library. Declaration checking stays enabled.
+
+### Check the production renderer
+
+    pnpm exec playwright install chromium
+    pnpm build
+    F25_BENCH=1 node scripts/showcase.mjs
+
+The script starts a local Vite preview and drives a standing start, a dry corner at Spa and a wet start in Austria using the reference driver. It checks WebGL 2, browser errors and worklet output. It saves JPEGs in `/tmp/f25-verify` by default. Pass `grid`, `corner` or `rain` to capture one scene. Set `F25_OUT` for a different directory, `F25_SIZE=3840x2160` for 4K or `F25_QUALITY=extreme` for Extreme. On a working Linux Vulkan stack use `F25_VULKAN=1` and check the reported GPU. The optional benchmark warms up 60 frames and times 240 more at the browser's presentation cadence.
+
+[Menu](docs/screenshots/menu.jpg) · [Starting grid](docs/screenshots/grid.jpg) · [Spa](docs/screenshots/corner.jpg) · [Rain](docs/screenshots/rain.jpg)
 
 ## Project layout
 
