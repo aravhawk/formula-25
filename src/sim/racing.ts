@@ -159,7 +159,7 @@ export class GrandPrix{
       return Object.assign(entry,{...track.pack.grid[i],speed:0,slot:i,wear:0,tyre:start,stops:0,
         pit:null,lapTimes:[],lapTyre:start,used:new Set([start]),lapStart:0,completed:0,finishTime:null,
         paceScale:(difficulty==='expert'?1.02:difficulty==='rookie'?.83:.93)-i*.0025+.008*Math.sin(i*13+event.round),
-        reaction:.155+i*.022+.04*(1+Math.sin(event.round*11+i*17)),targetLane:track.pack.grid[i].offset,targetSpeed:0,pitLap:plan.pitLap});
+        reaction:.135+i*.009+.024*(1+Math.sin(event.round*11+i*17)),targetLane:track.pack.grid[i].offset,targetSpeed:0,pitLap:plan.pitLap});
     };
     const driver=Object.assign(new Drive(track,RB21),{id:DRIVER.id,name:DRIVER.name,team:DRIVER.team});
     this.player=lineUp(driver,slot);
@@ -350,7 +350,9 @@ export class GrandPrix{
           d.step(dt,assist?{...input,brake:Math.max(input.brake||0,assist),throttle:0}:input);
         }else if(this.raceTime>car.reaction){
           const terminal=99+4*moveFlap(car,dt);
-          const traction=Math.min(15,9.65+.0064*car.speed**2)*(1-.28*this.water);
+          // Match the driven car’s launch on fresh tyres before tapering to the pace envelope.
+          const launch=clamp(1-(this.raceTime-2.5)/1.5,0,1);
+          const traction=Math.min(15,9.65+2.4*launch+.0064*car.speed**2)*(1-.28*this.water);
           const accel=Math.min(traction,775/Math.max(18,car.speed))*(1-(car.speed/terminal)**3);
           const change=clamp(car.targetSpeed-car.speed,-dt*(16+.0040*car.speed**2)*(1-.28*this.water),accel*dt);
           car.longitudinalG=change/(dt*9.81);

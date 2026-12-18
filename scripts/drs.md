@@ -1,8 +1,8 @@
 # DRS detection points
 
-The green zones in the game follow wing use in the recorded laps. They start at the observed opening point and end at the observed closing point, which can differ from the official zone limits.
+The activation zones follow wing use in the recorded laps. They start at the observed opening point and end at the observed closing point, which can differ from the official zone limits.
 
-The detection loops are separate. I matched the corner sequences and approximate offsets in the FIA diagrams below to curvature peaks and speed minima on the game's evenly spaced centreline. The distances in [drs.ts](../src/drs.ts) run from the control line in metres **after** resampling. Each row follows the activation zones in ascending distance. Two identical entries indicate one reading for two zones. A detector near the end of a lap can serve a straight on the next lap.
+The detection loops are separate. I matched the corner sequences and approximate offsets in the FIA diagrams below to curvature peaks and speed minima on the game's evenly spaced centreline. The distances in the [circuit packs](../src/tracks) run from the control line in metres **after** resampling. Each row follows the activation zones in ascending distance. Two identical entries indicate one reading for two zones. A detector near the end of a lap can serve a straight on the next lap.
 
 These are estimates for the game's roads. Some diagrams come from earlier editions of the same circuit. The one-second check uses interpolated crossing times. The opening and closing times and the aero balance change are simulation parameters.
 

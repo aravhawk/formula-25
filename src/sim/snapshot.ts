@@ -3,7 +3,7 @@ import type { RaceCar } from './field.ts';
 import { Drive, FIXED_STEP, wrap, type DriverInput } from './physics.ts';
 import type { GrandPrix } from './racing.ts';
 import { consumeFuel, energyFlow, motorRequest } from './power-unit.ts';
-import { roadWheelAngle, AXLES, HALF_TRACK, WHEELBASE } from './suspension.ts';
+import { roadWheelAngle, treadVelocity, AXLES, HALF_TRACK, WHEELBASE } from './suspension.ts';
 import { surfaceY } from './circuit.ts';
 import { runningOrder } from './timing.ts';
 
@@ -102,6 +102,7 @@ function captureCar(
       surface: ty.surfaces[i],
       spin: r.rotation[i],
       values: freeze({
+        tread: treadVelocity(d, d.delta, i),
         travel: r.sprung[i],
         velocity: r.velocity[i],
         contact: r.contacts[i],
@@ -126,8 +127,9 @@ function captureCar(
     gear,
     drs,
     tyre: c.tyre,
+    clutchHeld: !!d.clutchHeld,
     incident: !!c.incident,
-    pit: !!c.pit,
+    pit: c.pit ? freeze({ ...c.pit }) : null,
     gearAt: previous?.gear === gear ? previous.gearAt : time,
     drsAt: previous?.drs === drs ? previous.drsAt : time,
     lapStart: c.lapStart,
@@ -156,6 +158,8 @@ function captureCar(
       pitch: r.pitch,
       roll: r.roll,
       steer: d.steer,
+      steeringAngle: d.delta * 4.8,
+      bias: d.bias,
       frontSteer: d.delta,
       wingOpen: c.wingOpen ?? 0,
       charge: d.energy,
@@ -206,6 +210,8 @@ export class Recorder {
       lights: g.lights,
       flag: g.flag,
       drsReady: g.drsReady,
+      invalid: g.invalid ?? '',
+      target: g.targetTime ?? null,
       laps: g.laps,
       values: freeze({ raceTime: g.raceTime, rain: g.rain ?? 0, dryLine: g.dryLine ?? 0, water: g.water }),
     });
@@ -226,6 +232,7 @@ function interpolateCar(a: CarSnapshot, b: CarSnapshot, t: number, time: number,
   return {
     ...sample,
     ...mix(a.values, b.values, t),
+    pit: a.pit && b.pit ? { ...sample.pit!, hold: a.pit.hold + (b.pit.hold - a.pit.hold) * t } : sample.pit,
     gear: gear.gear,
     gearAt: gear.gearAt,
     drs: wing.drs,
@@ -248,7 +255,8 @@ function interpolateCar(a: CarSnapshot, b: CarSnapshot, t: number, time: number,
       return {
         ...mix(w.values, next.values, t),
         surface: sample.wheels[i].surface,
-        spin: angle(w.spin, next.spin, t),
+        // Continuous encoder angles preserve complete turns in sparse replays.
+        spin: w.spin + (next.spin - w.spin) * t,
       };
     }),
   };

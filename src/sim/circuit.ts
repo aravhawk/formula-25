@@ -24,6 +24,7 @@ export interface CircuitData {
   grid: { distance: number; offset: number }[];
   start: number;
   chunkSize: number;
+  bridges: [number, number][];
   biome: string;
   light: string;
 }
@@ -57,12 +58,7 @@ function blur(input: number[], passes: number) {
     a = a.map((v, i) => (a.at(i - 1)! + 2 * v + a[(i + 1) % a.length]) / 4);
   return a;
 }
-// Integrate in 3D, then invert the distance table once when loading a pack.
-// The calendar lap length calibrates the survey scale, including the vertical axis.
-function stations(data: CircuitData) {
-  const src = curve(data.points),
-    n = src.length,
-    L = data.length;
+function arcLengths(src: Segment[]) {
   const distances = [0];
   let last = point(src[0], 0);
   for (const seg of src)
@@ -71,6 +67,15 @@ function stations(data: CircuitData) {
       distances.push(distances.at(-1)! + Math.hypot(p[0] - last[0], p[1] - last[1], p[2] - last[2]));
       last = p;
     }
+  return distances;
+}
+// Integrate in 3D, then invert the distance table once when loading a pack.
+// The calendar lap length calibrates the survey scale, including the vertical axis.
+function stations(data: CircuitData) {
+  const src = curve(data.points),
+    n = src.length,
+    L = data.length;
+  const distances = arcLengths(src);
   const scale = L / distances.at(-1)!;
   const mapped = (s: number) => {
     const k = (s / L) * n * 8,
@@ -128,7 +133,8 @@ export class Circuit {
   readonly telemetrySpeed: number[];
   readonly referenceMs: number[];
   readonly chunks: { start: number; end: number }[];
-  readonly segments: Segment[];
+  private readonly segments: Segment[];
+  private readonly parameter: number[] = [0];
   event!: RaceEvent;
   constructor(data: CircuitData) {
     this.pack = data;
@@ -141,6 +147,18 @@ export class Circuit {
     const n = controls.length,
       L = this.length;
     this.step = L / n;
+    // Fitting the second curve trims a little arc at hairpins. Invert that
+    // final curve too, so the only approximation at runtime is sub-metre LUT interpolation.
+    const lengths = arcLengths(this.segments);
+    const scale = L / lengths.at(-1)!;
+    for (const seg of this.segments) for (const axis of seg) for (let i = 0; i < 4; i++) axis[i] *= scale;
+    let cursor = 0;
+    for (let i = 1; i < n * 8; i++) {
+      const goal = (i * this.step) / (scale * 8);
+      while (lengths[cursor + 1] < goal) cursor++;
+      this.parameter.push((cursor + (goal - lengths[cursor]) / (lengths[cursor + 1] - lengths[cursor])) / 8);
+    }
+    this.parameter.push(n);
     this.telemetrySpeed = speed;
     this.referenceMs = ms;
     this.sectors = data.sectors.map(mapped);
@@ -190,7 +208,12 @@ export class Circuit {
     return this;
   }
   private geometry(i: number, t: number) {
-    const [a, b, c] = this.segments[i],
+    const key = (i + t) * 8,
+      base = Math.min(this.parameter.length - 2, Math.floor(key));
+    const u = mix(this.parameter[base], this.parameter[base + 1], key - base);
+    i = Math.floor(u);
+    t = u - i;
+    const [a, b, c] = this.segments[i % this.segments.length],
       dx = derivative(a, t),
       dz = derivative(c, t),
       h = Math.sqrt(dx * dx + dz * dz);

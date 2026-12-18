@@ -102,7 +102,7 @@ export function pitBrake(game:GrandPrix){
 function enter(game:GrandPrix,car:RaceCar){
   const {track,event}=game,L=track.length;
   const station=mod(car.distance,L)-L;
-  if(car.reverse||car.distance<0||station< -PIT_ENTRY||station> -222||
+  if(car.reverse||car.distance<0||station<track.pack.pit.entry||station> -222||
      !(car.requested||scheduledStop(game,car)))return false;
   if(car===game.player){
     if((car.pitAfter??0)>car.completed)return false;
@@ -110,7 +110,7 @@ function enter(game:GrandPrix,car:RaceCar){
   }
   const slick=car.tyre==='HARD'||car.tyre==='SOFT'?'MEDIUM':game.laps-car.completed<12?'SOFT':'HARD';
   car.pit={
-    entry:car.distance,offset:car.offset,stopAt:boxStation(event,car.team)-station,exit:PIT_EXIT-station,
+    entry:car.distance,offset:car.offset,stopAt:boxStation(event,car.team)-station,exit:track.pack.pit.exit-station,
     hold:0,duration:2.55+(car.slot%4)*.09+(car.damage||0)*4,serviced:false,
     compound:car===game.player?game.nextTyre:game.water&&!game.drying?conditions[game.setup.weather].tyre:slick
   };
@@ -221,7 +221,7 @@ export function pitStep(game:GrandPrix,car:RaceCar,dt:number){
   const at=car.distance-pit.entry,lane=throughLane(track),start=pit.offset??0;
   const bay=smooth((at-pit.stopAt+12)/11)*(1-smooth((at-pit.stopAt)/11));
   const entry=start+(lane-start)*smooth(pit.blend??at/68);
-  car.offset=entry+(pitBay(track)-lane)*bay+mergeLane(track,PIT_EXIT+at-exit)-lane;
+  car.offset=entry+(pitBay(track)-lane)*bay+mergeLane(track,track.pack.pit.exit+at-exit)-lane;
   if(car===game.player)telemetry(game.player,dt,previous,car.offset-offset);
   else car.longitudinalG=clamp((car.speed-previous)/(9.81*dt),-5,1);
   if(at>=exit)car.pit=null;

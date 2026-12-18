@@ -220,8 +220,9 @@ export class Drive {
         // Leave a steering response time to unwind before the nose reaches it.
         const reach=v*.32,projected=this.offset+Math.sin(this.heading)*reach,side=Math.sign(projected);
         const room=this.circuit.wallAt(this.distance+reach,side)-Math.abs(projected);
-        const ease=clamp((3-room)/1.8,0,1);
-        targetHeading-=side*ease*(.084+.38*Math.max(0,side*targetHeading));
+        const nose=2.75*Math.abs(Math.sin(this.heading+this.bodyYaw));
+        const ease=clamp((3+nose-room)/1.8,0,1);
+        targetHeading-=side*ease*(.115+.55*Math.max(0,side*targetHeading));
       }
       // Let a driver link short taps through a corner. With the wheel
       // centred, fade out the extra steering help over half a second.
