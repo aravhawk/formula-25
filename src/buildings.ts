@@ -153,5 +153,5 @@ function terraces(course:T.Group,track:Circuit,media:WorldMedia,grid:TerrainGrid
     const [a,b,c,last]=corners.map(([x,z]):Point3=>[x,top,z]);
     roofs.quad(a,b,c,last,roof[Math.floor(rand()*roof.length)]);
   }
-  grove.forEach((list,i)=>treeGrove(course,list,media.trees[i],0x97a89c,false,550));
+  grove.forEach((list,i)=>treeGrove(course,list,media.kit.circuit['canopy'+i],0x97a89c,false,550));
 }

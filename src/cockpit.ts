@@ -2,7 +2,7 @@ import type {PlayerCar} from './field.ts';
 import type {DriverView} from './driver-view.ts';
 import type {GrandPrix} from './racing.ts';
 import type {RaceWorld} from './world.ts';
-import {Interior,type ArmStrip} from './interior.ts';
+import {wheelAngle,type Interior} from './interior.ts';
 import {assetUrl} from './assets.ts';
 import {instruments,pages,readings,type WheelReadings} from './instruments.ts';
 import {clamp} from './data.ts';
@@ -43,7 +43,7 @@ function fabric(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,lo:Joint,h
   }
 }
 
-function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:number,angle:number,bottom:number,strip?:ArmStrip){
+function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:number,angle:number,bottom:number){
   const co=Math.cos(angle),si=Math.sin(angle);
   // The wrist lives inside the glove cuff. The elbow stays beside the driver's seat.
   const dx=side*305,dy=119;
@@ -62,14 +62,11 @@ function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:numbe
     const vy=u*u*(by-wy)+2*t*u*(cy-by)+t*t*(ey-cy);
     const half=(46+11*Math.min(1,t*5)+24*Math.sin(t*Math.PI*.55))/Math.max(.01,Math.hypot(vx,vy));
     const joint={left:{x:x-vy*half,y:y+vx*half},right:{x:x+vy*half,y:y-vx*half}};
-    if(strip){
-      strip.setXYZ(i*2,joint.left.x-HUB_X,joint.left.y-HUB_Y,0);
-      strip.setXYZ(i*2+1,joint.right.x-HUB_X,joint.right.y-HUB_Y,0);
-    }else if(previous&&Math.min(previous.left.y,previous.right.y,joint.left.y,joint.right.y)<bottom+1)
+    if(previous&&Math.min(previous.left.y,previous.right.y,joint.left.y,joint.right.y)<bottom+1)
       fabric(ctx,texture,previous,joint,i-1,sections);
     previous=joint;
   }
-  if(strip)strip.needsUpdate=true;
+
 }
 
 export class Cockpit {
@@ -126,21 +123,29 @@ export class Cockpit {
     this.width=w;this.height=h;this.previous=null;this.angle=Infinity;
   }
   draw(d:PlayerCar,eye:DriverView,light:number,game:GrandPrix,world:RaceWorld){
-    const gpu=world?.mirrors?(world.interior??=new Interior(world,this,sections)):null;
+    const gpu=world.backend==='WebGL 2'?world.interior:null;
     if(gpu!==this.gpu){
       this.root.classList.toggle('lit',!!gpu);
-      this.soft=$('race').classList.contains('soft-halo');
       this.gpu=gpu;this.angle=Infinity;
     }
-    const angle=d.directWheel?1.92*clamp(d.suspension.steerAngle/.40,-1,1):
-      1.92*Math.tanh(d.suspension.steerAngle*9.2/1.92);
+    const angle=wheelAngle(d);
+    if(gpu&&world.backend==='WebGL 2'){
+      gpu.page=this.page;
+      // Keep the accessible page button over the projected OLED.
+      const pos=gpu.screen.getWorldPosition(gpu.wrist).project(world.camera);
+      this.root.style.transform='';
+      this.hub.style.left=((.5+.5*pos.x)*this.width-HUB_X*this.pixels)+'px';
+      this.hub.style.top=((.5-.5*pos.y)*this.height-82*this.pixels)+'px';
+      this.hub.style.transform='rotate('+angle+'rad)';
+      return;
+    }
     const pose=readings(d,game,this.page);
     // The lightweight cockpit uses CSS artwork instead of a texture with
     // clamped borders. Allow for head travel at the edges of the screen.
     const x=eye.cellX*this.height,limit=this.width*.011;
-    this.root.style.transform='translate3d('+(gpu?x:clamp(x,-limit,limit))+'px,'+eye.cellY*this.height+'px,0)'+
-      (gpu?'':' scale(1.024,1.032)');
-    const brightness=gpu?100:Math.round(100*(.70+.30*light));
+    this.root.style.transform='translate3d('+clamp(x,-limit,limit)+'px,'+eye.cellY*this.height+'px,0)'+
+      ' scale(1.024,1.032)';
+    const brightness=Math.round(100*(.70+.30*light));
     if(this.brightness!==brightness){
       this.root.style.filter='brightness('+brightness+'%)';
       this.brightness=brightness;
@@ -148,15 +153,12 @@ export class Cockpit {
     if(Math.abs(this.angle-angle)>=.001){
       this.angle=angle;this.hub.style.transform='rotate('+angle+'rad)';
       const {ctx:c,canvas,scale}=this;
-      if(!gpu){
-        c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
-        c.setTransform(scale,0,0,scale,canvas.width/2-HUB_X*scale,this.hubY-HUB_Y*scale);
-      }
+      c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);
+      c.setTransform(scale,0,0,scale,canvas.width/2-HUB_X*scale,this.hubY-HUB_Y*scale);
       const bottom=HUB_Y+(canvas.height-this.hubY)/scale;
-      sleeve(c,this.suit,-1,angle,bottom,gpu?.arms[0]);
-      sleeve(c,this.suit,1,angle,bottom,gpu?.arms[1]);
+      sleeve(c,this.suit,-1,angle,bottom);
+      sleeve(c,this.suit,1,angle,bottom);
     }
-    if(gpu&&world.mirrors)gpu.draw(world,d,eye,this,light);
     const previous=this.previous;
     if(!previous||pose.some((v,i)=>v!==previous[i])){
       this.previous=pose;

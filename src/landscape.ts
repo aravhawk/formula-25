@@ -24,36 +24,33 @@ export function ridgeHaze(shader:Parameters<T.Material['onBeforeCompile']>[0]){
   `);
 }
 
-// Cylindrical billboards keep trunks vertical on a banked corner. Each tree
-// faces the eye independently, including in the mirror and wet-road passes.
-export function treeGrove(parent:T.Group,matrices:T.Matrix4[],map:T.Texture,color:T.ColorRepresentation,shadows:boolean,cell:number){
-  const mat=new T.MeshBasicMaterial({map,color,alphaTest:.43,alphaToCoverage:true,side:T.DoubleSide});
+// All passes see the same three-dimensional crown, including shadow and mirror cameras.
+export function treeGrove(parent:T.Group,matrices:T.Matrix4[],geometry:T.BufferGeometry,color:T.ColorRepresentation,shadows:boolean,cell:number){
+  const mat=new T.MeshLambertMaterial({color});
   mat.onBeforeCompile=shader=>{
     ridgeHaze(shader);
-    shader.vertexShader='#ifndef USE_INSTANCING\nattribute float spread;\n#endif\n'+shader.vertexShader.replace('#include <project_vertex>',`
-      #ifdef USE_INSTANCING
-        vec3 root=instanceMatrix[3].xyz;
-        float spread=position.x*length(instanceMatrix[0].xyz);
-        root.y+=position.y*instanceMatrix[1].y;
-      #else
-        vec3 root=position;
-      #endif
-      vec3 face=cameraPosition-root;
-      vec3 right=normalize(vec3(face.z,0.,-face.x));
-      vec3 p=root+right*spread;
-      vec4 mvPosition=viewMatrix*vec4(p,1.);
-      gl_Position=projectionMatrix*mvPosition;`);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
-      #include <map_fragment>
-      float top=smoothstep(.07,.92,vMapUv.y);
-      diffuseColor.rgb*=mix(vec3(.24,.31,.45),vec3(1.16,1.08,.98),top);
-      diffuseColor.b+=.024*diffuseColor.g;`);
+    shader.vertexShader='varying vec3 crown;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      crown=position;
+    `);
+    shader.fragmentShader='varying vec3 crown;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float leaf=smoothstep(-.4,-.17,crown.y);
+      float dapple=fract(sin(dot(floor(crown*95.),vec3(17.16,49.1,34.6)))*6712.);
+      float light=.44+.56*smoothstep(-.24,.42,crown.y);
+      float detail=1.-smoothstep(.003,.034,length(fwidth(crown)));
+      vec3 green=mix(vec3(.042,.075,.041),vec3(.122,.197,.069),light);
+      diffuseColor.rgb*=mix(vec3(.099,.065,.043),green*light*(1.+detail*(dapple-.5)*.81),leaf);
+    `);
   };
-  const tints=matrices.map((_,i)=>{
+  const tints=matrices.map((m,i)=>{
+    const h=new T.Vector3().setFromMatrixScale(m);
+    m.multiply(new T.Matrix4().makeScale(1,1,h.x));
     const light=.65+.47*Math.sin(i*4.37)**2;
     return new T.Color().setRGB(light*(.79+.19*Math.cos(i*5.51)),light,light*(.93+.18*Math.cos(i)));
   });
-  instanceTiles(parent,new T.PlaneGeometry(1,1),mat,matrices,tints,shadows,cell,parent.userData.cpu?'tree':null);
+  instanceTiles(parent,geometry,mat,matrices,tints,shadows,cell);
+  if(shadows&&matrices.length)branches(parent,matrices,geometry.name==='canopy0',tints);
 }
 
 // Keep the exposed infields at airfields and deserts. On park and forest
@@ -78,10 +75,8 @@ export function tracksideTrees(course:T.Group,track:Circuit,media:WorldMedia,gri
     const species=random(),pine=e.round===13||land==='alpine'?.69:forest?.18:.09;
     const i=shrub?1:species<pine?0:species<pine+(1-pine)*.73?1:2;
     if(!shrub)solids?.box(x,base+h/2,z,0,.53,h,.53);
-    // The colour pass faces the eye. The depth pass sees this fixed plane
-    // turned towards the light, independent of the spectator's position.
     pose.position.set(x,base+h*(shrub?.153:.46),z);
-    pose.rotation.set(0,yaw,0);
+    pose.rotation.set(0,yaw+s*.63,0);
     const width=shrub?1.78:i===0?.48:.67;
     pose.scale.set(h*width*(.83+random()*.38),h,1);
     pose.updateMatrix();grove[i].push(pose.matrix.clone());
@@ -105,7 +100,7 @@ export function tracksideTrees(course:T.Group,track:Circuit,media:WorldMedia,gri
     }
   }
   const tone=night?0x566681:water?0x91a3a5:0xb3c2ab;
-  grove.forEach((list,i)=>treeGrove(course,list,media.trees[i],tone,!software,340));
+  grove.forEach((list,i)=>treeGrove(course,list,media.kit.circuit['canopy'+i],tone,!software,340));
 }
 
 // Clumps in the longer grass at the armco and the track shoulder. Draw
@@ -172,7 +167,7 @@ export function woodland(course:T.Group,track:Circuit,media:WorldMedia,random:()
   }
   for(let i=0;i<3;i++){
     const start=course.children.length;
-    treeGrove(course,matrices[i],media.trees[i],0x829283,false,600);
+    treeGrove(course,matrices[i],media.kit.circuit['canopy'+i],0x829283,false,600);
     for(let j=start;j<course.children.length;j++)course.children[j].userData.range=software?780:1550;
   }
 }
@@ -200,4 +195,53 @@ export function buildingShade(track:Circuit,footprints:BuildingFootprint[],sunli
     if(col<0||row<0||col>=canvas.width||row>=canvas.height)return 0;
     return mask[(row*canvas.width+col)*4+3]/255;
   };
+}
+
+// Fixed radial sprays grow out from the solid crown. Each twig forks in
+// tree space, so its silhouette stays put across reflections and head turns.
+function branches(parent:T.Group,matrices:T.Matrix4[],pine:boolean,tints:T.Color[]){
+  let seed=365;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const c=canvas.getContext('2d')!;
+  function sprig(x:number,y:number,angle:number,length:number,depth:number){
+    const u=x+Math.sin(angle)*length,v=y-Math.cos(angle)*length;
+    c.strokeStyle=depth?'#72745c':'#bcc89e';c.lineWidth=depth+1;
+    c.beginPath();c.moveTo(x,y);c.lineTo(u,v);c.stroke();
+    if(!depth){
+      for(let i=0;i<24;i++){
+        const t=random(),light=65+random()*124;
+        c.fillStyle='rgb('+light+','+(light*1.15)+','+(light*.71)+')';
+        c.beginPath();c.ellipse(x+(u-x)*t+random()*18-9,y+(v-y)*t+random()*14-7,3,pine?8:5,angle+random(),0,Math.PI*2);c.fill();
+      }
+      return;
+    }
+    for(let j=0;j<8;j++){
+      const f=.17+.11*j;
+      sprig(x+(u-x)*f,y+(v-y)*f,angle+(j%2?1:-1)*(.29+.88*random()),length*(.4+.19*random()),depth-1);
+    }
+  }
+  sprig(128,256,0,132,2);
+  const positions=[],uv=[],indices=[],rgb=[];
+  for(let i=0;i<92;i++){
+    const a=i*2.4,b=i/92,dx=Math.sin(a),dz=Math.cos(a),y=-.21+b*.67;
+    const radius=(pine?.65*(1-b)+.06:.31+.25*Math.sin(b*3))*(.74+random()*.55);
+    const width=radius*(.24+random()*.34),lift=(pine?.048:.14)+random()*.12;
+    for(const [x,t] of [[-1,0],[1,0],[1,1],[-1,1]]){
+      const r=radius*(.16+t*.84);
+      positions.push(dx*r+dz*x*width,y+t*lift+x*width*.26,dz*r-dx*x*width);
+      const l=(.3+.7*b)*(.55+.45*t);
+      rgb.push(l*.18,l*.28,l*.118);uv.push((x+1)*.5,t);
+    }
+    const k=i*4;indices.push(k,k+1,k+2,k,k+2,k+3);
+  }
+  const g=new T.BufferGeometry();
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setIndex(indices);g.computeVertexNormals();
+  const mat=new T.MeshLambertMaterial({map:new T.CanvasTexture(canvas),alphaTest:.35,side:T.DoubleSide,vertexColors:true});
+  mat.onBeforeCompile=ridgeHaze;
+  const start=parent.children.length;
+  instanceTiles(parent,g,mat,matrices,tints,false,100);
+  for(let i=start;i<parent.children.length;i++)parent.children[i].userData.range=205;
 }

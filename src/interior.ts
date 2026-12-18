@@ -1,206 +1,124 @@
-import type {Cockpit} from './cockpit.ts';
-import type {World} from './world.ts';
-import type {PlayerCar} from './field.ts';
-import type {DriverView} from './driver-view.ts';
 import * as T from 'three';
-import {shelter} from './surface.ts';
+import type {GarageKit} from './garage-kit.ts';
+import type {PlayerCar} from './field.ts';
+import type {GrandPrix} from './racing.ts';
+import {clamp,read} from './data.ts';
+import {instruments,readings,type WheelReadings} from './instruments.ts';
 
-// The cockpit artwork is already in display space. Place the hands and
-// sleeves on the same pivot as the instruments, and reconstruct the path
-// from the eye to each surface for the directional light's shadow map.
-const vertexShader=`
-  uniform vec2 viewport,origin;
-  uniform float pixels,angle,cellWidth;
-  varying vec2 tex,screen;
-  void main(){
-    tex=uv;
-    vec2 p;
-    #ifdef CELL
-      vec2 frame=vec2(position.x,-position.y)*1.16;
-      tex=.5+frame*vec2(1.,-1.);
-      p=(.5+frame*vec2(cellWidth,1.))*viewport;
-    #else
-      #ifdef WHEEL
-        vec2 local=position.xy*vec2(768.,-314.)+vec2(0.,28.);
-        float c=cos(angle),s=sin(angle);
-        p=mat2(c,s,-s,c)*local;
-      #else
-        p=position.xy;
-      #endif
-      p=p*pixels+viewport*vec2(.5,.815);
-    #endif
-    screen=(p+origin)/viewport;
-    gl_Position=vec4(screen*vec2(2.,-2.)+vec2(-1.,1.),0.,1.);
-  }`;
-
-const fragmentShader=`
-  #include <packing>
-  varying vec2 tex,screen;
-  uniform sampler2D paint,sunDepth;
-  uniform vec3 towardsSun,colour;
-  uniform mat4 shadowProjection;
-  uniform vec2 aperture,texel;
-  uniform float light,beam,water,soft,hasMap;
-  float visible(vec2 xy,float depth){
-    return step(depth-.00030,unpackRGBAToDepth(texture2D(sunDepth,xy)));
-  }
-  float sunlight(float distanceFromEye){
-    if(hasMap<.5)return 1.;
-    vec2 local=(screen-vec2(.5))*aperture;
-    vec4 p=shadowProjection*vec4(vec3(local,-1.)*distanceFromEye,1.);
-    vec3 point=p.xyz/p.w;
-    vec2 delta=texel*vec2(.85,.45);
-    vec2 alt=vec2(-delta.y,delta.x);
-    return .25*(visible(point.xy+delta,point.z)+visible(point.xy-delta,point.z)+
-                visible(point.xy+alt,point.z)+visible(point.xy-alt,point.z));
-  }
-  // Sparse convex droplets on the painted top of the tub. They move
-  // with the car, separately from rainfall in space and on the visor.
-  float bead(vec2 coord){
-    vec2 id=floor(coord);
-    vec2 offset=fract(sin(vec2(dot(id,vec2(23.7,39.3)),dot(id,vec2(7.19,31.4))))*9751.3);
-    vec2 q=fract(coord)-.23-.54*offset;
-    q.y*=1.35;
-    float radius=.037+.18*offset.x;
-    float mask=(1.-smoothstep(radius-.03,radius+.02,length(q)))*step(offset.y,water);
-    return mask*(smoothstep(-.085,.052,q.y-.5*q.x)-.57);
-  }
-  void main(){
-    vec4 pixel=texture2D(paint,tex);
-    if(pixel.a<.01)discard;
-    vec2 pos=vec2(tex.x,1.-tex.y);
-    float x=pos.x-.5,y=pos.y;
-    float gloss=0.,edge=0.,sparkle=0.,detail=0.,distanceFromEye=.43;
-    float level=dot(pixel.rgb,vec3(.23,.67,.1));
-    #ifdef CELL
-      float post=(1.-smoothstep(.020,.052,abs(x)))*smoothstep(.163,.27,y)*(1.-smoothstep(.473,.553,y));
-      pixel.a*=1.-soft*post*.70;
-      float halo=1.-smoothstep(.15,.29,y);
-      float rim=.63+.49*x*x;
-      float deck=smoothstep(.516,.59,y)*(1.-smoothstep(rim-.005,rim+.019,y));
-      distanceFromEye=.52+deck*.46;
-      // Longitudinal glints on the clearcoat, softer diffuse light on the
-      // carbon hoop. The bright spot follows the sun as the car turns.
-      float span=abs(x-.35*towardsSun.x);
-      float lobe=.46*exp(-span*11.)+.54*exp(-span*span*350.);
-      float line=abs(y-(.067+.094*x*x));
-      float trim=abs(y-rim);
-      edge=(.68*halo*exp(-line*121.)+.64*exp(-trim*180.))*(.18+.82*lobe);
-      gloss=(.51*halo+.77*deck)*lobe;
-      detail=halo*.11+deck*.23;
-      if(water>0.&&deck>.06){
-        sparkle=bead(pos*vec2(196.,102.))*.46*deck;
-      }
-    #endif
-    #ifdef WHEEL
-      float glove=smoothstep(.24,.40,abs(x));
-      float side=.5+.5*sign(x)*towardsSun.x;
-      float top=1.-smoothstep(.0,.85,y);
-      float grip=(1.-smoothstep(.00,.085,abs(abs(x)-.33)))*glove;
-      gloss=top*(.26+glove*.47)*side+grip*.24;
-      detail=top*(.12+side*.32);
-      edge=glove*top*smoothstep(.21,.84,level)*side*.28;
-    #endif
-    #ifdef SLEEVE
-      distanceFromEye=.42-.22*y;
-      float side=.5+.5*sign(screen.x-.5)*towardsSun.x;
-      detail=side*(1.-abs(x))*.22;
-      gloss=side*level*.18;
-    #endif
-    float sun=sunlight(distanceFromEye);
-    float direct=sun*beam;
-    vec3 base=pixel.rgb*(vec3(.56,.607,.673)+light*vec3(.29,.268,.235));
-    base*=1.-(1.-sun)*beam*.19;
-    base+=colour*direct*(pixel.rgb*detail+edge+gloss*(.025+level*.52));
-    base+=sparkle*vec3(.89,.95,1.);
-    gl_FragColor=vec4(base,pixel.a);
-  }`;
-
-function strip(count:number){
-  const g=new T.BufferGeometry(),uv=[],indices=[];
-  for(let i=0;i<=count;i++){
-    uv.push(0,1-i/count,1,1-i/count);
-    const a=i*2;
-    if(i<count)indices.push(a,a+1,a+2,a+2,a+1,a+3);
-  }
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  g.setAttribute('position',new T.BufferAttribute(new Float32Array((count+1)*6),3).setUsage(T.DynamicDrawUsage));
-  g.setIndex(indices);return g;
+function composite(kit:GarageKit,color:number){
+  const mat=new T.MeshPhysicalMaterial({color,roughness:.38,metalness:.31,clearcoat:.42,clearcoatRoughness:.22});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.twill={value:kit.twill};shader.uniforms.resin={value:kit.resin};
+    shader.vertexShader='varying vec3 panel;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      panel=position;`);
+    shader.fragmentShader='varying vec3 panel; uniform sampler2D twill,resin;\n'+shader.fragmentShader
+      .replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        vec2 fabric=vec2(panel.x+panel.z*.38,panel.y-panel.z*.86)*31.;
+        vec3 fibre=texture2D(twill,fabric).rgb;
+        vec3 coat=texture2D(resin,fabric).rgb;
+        roughnessFactor=coat.g;
+        diffuseColor.rgb*=fibre.b*(.83+coat.r*.46);
+      `).replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        vec3 a=cross(dFdy(-vViewPosition),normal),b=cross(normal,dFdx(-vViewPosition));
+        vec3 s=a*dFdx(fabric.x)+b*dFdy(fabric.x),t=a*dFdx(fabric.y)+b*dFdy(fabric.y);
+        float inv=inversesqrt(max(1.e-20,max(dot(s,s),dot(t,t))));
+        mat3 basis=mat3(s*inv,t*inv,normal);
+        vec2 slope=(fibre.rg-.5)*mix(vec2(.19,.42),vec2(.42,.19),coat.b);
+        normal=normalize(basis*vec3(slope,1.));
+      `);
+  };
+  return mat;
 }
 
-export type ArmStrip=T.BufferAttribute|T.InterleavedBufferAttribute;
-
-function lighting(night:boolean,warm:boolean){
-  return {
-    viewport:{value:new T.Vector2()},origin:{value:new T.Vector2()},
-    pixels:{value:1},angle:{value:0},cellWidth:{value:1},
-    light:{value:1},beam:{value:1},water:{value:0},soft:{value:0},
-    sunDepth:{value:null as T.Texture|null},hasMap:{value:0},texel:{value:new T.Vector2()},
-    shadowProjection:{value:new T.Matrix4()},aperture:{value:new T.Vector2()},
-    towardsSun:{value:new T.Vector3()},colour:{value:night?new T.Vector3(.75,.87,1):new T.Vector3(1,warm?.62:.79,warm?.29:.53)}
-  };
+export function wheelAngle(d:PlayerCar){
+  const steer=d.suspension.steerAngle;
+  return 1.92*(d.directWheel?clamp(steer/.40,-1,1):Math.tanh(steer*9.2/1.92));
 }
 
 export class Interior{
-  scene:T.Scene;
-  eye:T.OrthographicCamera;
-  night:boolean;
-  uniforms:ReturnType<typeof lighting>;
-  plane:T.PlaneGeometry;
-  textures:Map<HTMLImageElement,T.Texture>;
-  arms:ArmStrip[];
-  constructor(world:World,rig:Cockpit,sections:number){
-    const event=world.game.event;
-    this.scene=new T.Scene();this.eye=new T.OrthographicCamera();
-    this.night=event.light==='night';
-    this.uniforms=lighting(this.night,event.light==='dusk');
-    this.plane=new T.PlaneGeometry(1,1);
-    this.textures=new Map();
-    const layer=(name:string,map:HTMLImageElement,geometry:T.BufferGeometry=this.plane)=>{
-      if(!this.textures.has(map)){
-        const t=new T.Texture(map);t.needsUpdate=true;t.anisotropy=4;
-        this.textures.set(map,t);
-      }
-      const material=new T.ShaderMaterial({defines:{[name]:1},vertexShader,fragmentShader,transparent:true,
-        side:T.DoubleSide,forceSinglePass:true,depthWrite:false,depthTest:false,toneMapped:false,
-        uniforms:{...this.uniforms,paint:{value:this.textures.get(map)}}});
-      const mesh=new T.Mesh(geometry,material);mesh.frustumCulled=false;
-      mesh.renderOrder=this.scene.children.length;this.scene.add(mesh);
-      return geometry.attributes.position;
+  wheel=new T.Group();
+  arms:T.Mesh[]=[];
+  wrist=new T.Vector3();
+  elbow=new T.Vector3();
+  up=new T.Vector3(0,1,0);
+  page=0;
+  previous?:WheelReadings;
+  display:T.CanvasTexture;
+  screen:T.Mesh;
+  constructor(chassis:T.Group,kit:GarageKit,rear:T.Texture,low:boolean){
+    const carbon=low?new T.MeshStandardMaterial({color:0x262832}):composite(kit,0x272a31);
+    const paint=new T.MeshPhysicalMaterial({color:0x14284b,metalness:.29,roughness:.19,clearcoat:.85,clearcoatRoughness:.14});
+    const metal=new T.MeshStandardMaterial({color:0xbbc3ce,metalness:.76,roughness:.29});
+    const soft=read('halo','soft')==='soft';
+    const pillar=new T.MeshStandardMaterial({color:0x161921,transparent:soft,opacity:soft?.29:1,depthWrite:!soft});
+    const suit=new T.MeshStandardMaterial({color:0x303a4e,roughness:.82});
+    suit.onBeforeCompile=shader=>{
+      shader.vertexShader='varying vec3 seam;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        seam=position;
+      `);
+      shader.fragmentShader='varying vec3 seam;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        float thread=fract(sin(dot(floor(seam*1500.),vec3(22.83,19.72,11.13)))*1492.);
+        float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+        outgoingLight=(outgoingLight+.055*rim)*(.87+.26*thread);
+        #include <opaque_fragment>
+      `);
     };
-    layer('CELL',rig.cell);
-    this.arms=[layer('SLEEVE',rig.suit,strip(sections)),layer('SLEEVE',rig.suit,strip(sections))];
-    layer('WHEEL',rig.wheel);
-  }
-  draw(world:World,d:PlayerCar,eye:DriverView,rig:Cockpit,light:number){
-    const {camera,renderer,width,height,updateCourse,game}=world;
-    const u=this.uniforms,shadow=updateCourse.sun?.shadow;
-    u.viewport.value.set(width,height);u.pixels.value=rig.pixels;u.angle.value=rig.angle;
-    u.origin.value.set(eye.cellX*height,eye.cellY*height);
-    u.cellWidth.value=width<=620?1.5:1;
-    u.soft.value=rig.soft?1:0;
-    u.light.value=light;
-    u.water.value=game.water;
-    const cover=shelter(game.track,d.distance);
-    u.beam.value=(1-cover)*(this.night?.38+1.1*(light-.45):Math.max(.09,1-game.water*1.93));
-    u.towardsSun.value.copy(updateCourse.direction).transformDirection(camera.matrixWorldInverse);
-    if(this.night&&updateCourse.spacing)u.towardsSun.value.x=-Math.cos(d.distance*Math.PI/updateCourse.spacing)*.86;
-    u.aperture.value.set(2/camera.projectionMatrix.elements[0],-2/camera.projectionMatrix.elements[5]);
-    u.hasMap.value=shadow?.map?1:0;
-    if(shadow?.map){
-      u.sunDepth.value=shadow.map.texture;
-      u.shadowProjection.value.multiplyMatrices(shadow.matrix,camera.matrixWorld);
-      u.texel.value.set(1/shadow.mapSize.width,1/shadow.mapSize.height);
+    const grip=new T.MeshStandardMaterial({color:0x0d1016,roughness:.89});
+    const gold=new T.MeshStandardMaterial({color:0xffbd17,metalness:.28,roughness:.32});
+    const finishes:Record<string,T.Material>={carbon,paint,metal,hoop:carbon,gold,pillar,padding:grip,
+      wheelCarbon:carbon,wheelMetal:metal,wheelSuit:suit,wheelGrip:grip,wheelGold:gold,
+      wheelStitch:new T.MeshStandardMaterial({color:0x9ea7b8}),
+      wheelPatch:new T.MeshStandardMaterial({color:0x131520}),
+      wheelRed:new T.MeshStandardMaterial({color:0xee2537}),
+      wheelBlue:new T.MeshStandardMaterial({color:0x00b7f4})};
+    const wheel=this.wheel;
+    wheel.position.set(0,.734,.012);wheel.rotation.x=-.21;chassis.add(wheel);
+    for(const [key,material] of Object.entries(finishes)){
+      const mesh=new T.Mesh(kit.driver[key],material);
+      mesh.castShadow=mesh.receiveShadow=true;
+      (key.startsWith('wheel')?wheel:chassis).add(mesh);
     }
-    renderer.autoClear=false;renderer.render(this.scene,this.eye);renderer.autoClear=true;
-  }
-  dispose(){
-    for(const t of this.textures.values())t.dispose();
-    for(const mesh of this.scene.children){
-      if(!(mesh instanceof T.Mesh))continue;
-      if(mesh.geometry!==this.plane)mesh.geometry.dispose();
-      mesh.material.dispose();
+    for(const side of [-1,1]){
+      const arm=new T.Mesh(new T.CylinderGeometry(.038,.062,1,24),suit);
+      arm.receiveShadow=arm.castShadow=true;chassis.add(arm);this.arms.push(arm);
+      const glass=new T.PlaneGeometry(.174,.062),uv=glass.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setX(i,(side>0?.18:.47)+.35*(1-uv.getX(i)));
+      const mirror=new T.Mesh(glass,new T.MeshBasicMaterial({map:rear}));
+      mirror.position.set(side*.468,.854,-.193);chassis.add(mirror);
     }
-    this.plane.dispose();
+    const canvas=document.createElement('canvas');canvas.width=750;canvas.height=396;
+    this.display=new T.CanvasTexture(canvas);this.display.colorSpace=T.SRGBColorSpace;
+    this.display.generateMipmaps=false;this.display.minFilter=T.LinearFilter;
+    this.screen=new T.Mesh(new T.PlaneGeometry(.125,.066),new T.MeshBasicMaterial({map:this.display,color:new T.Color(1.44,1.44,1.44)}));
+    this.screen.position.set(0,.019,.018);wheel.add(this.screen);
+    chassis.traverse(o=>o.layers.set(2));
+  }
+  update(d:PlayerCar,game:GrandPrix){
+    const {wheel,wrist,elbow}=this;
+    wheel.rotation.z=-wheelAngle(d);
+    wheel.updateMatrix();
+    for(let i=0;i<2;i++){
+      const side=i?1:-1,arm=this.arms[i];
+      wrist.set(side*.156,-.068,.056).applyMatrix4(wheel.matrix);
+      elbow.set(side*.219,.49,.348);
+      arm.position.copy(elbow).lerp(wrist,.5);
+      arm.scale.y=wrist.distanceTo(elbow);
+      arm.quaternion.setFromUnitVectors(this.up,wrist.sub(elbow).normalize());
+    }
+    const data=readings(d,game,this.page);
+    if(this.previous&&data.every((value,i)=>value===this.previous![i]))return;
+    this.previous=data;
+    const c=(this.display.image as HTMLCanvasElement).getContext('2d')!;
+    c.setTransform(3,0,0,3,-259*3,-104*3);
+    c.fillStyle='#070a10';c.fillRect(259,104,250,132);
+    for(let i=0;i<11;i++){
+      c.fillStyle=i<5?'#153531':i<8?'#433420':'#401722';
+      c.beginPath();c.arc(292+i*17.9,111,5,0,Math.PI*2);c.fill();
+    }
+    instruments(c,data);this.display.needsUpdate=true;
   }
 }

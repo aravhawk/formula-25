@@ -1,2 +1,4 @@
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  '@types/three@0.180.0': patches/@types__three@0.180.0.patch

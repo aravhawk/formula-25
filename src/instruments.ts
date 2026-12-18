@@ -56,6 +56,7 @@ export function instruments(c:CanvasRenderingContext2D,data:WheelReadings){
   if(flag){c.fillStyle=flag;c.fillRect(374,127,134,21);}
   label(267,143,left,16,page===1?compounds[left].color:page===0?data[10]:yellow);
   label(500,143,mode+' '+charge+'%',16,flag?'#071013':active?green:alert?yellow:charge<10?red:ink,'right');
+  c.fillStyle=charge<10?red:green;c.fillRect(259,148,249*charge/100,2);
   const up=manual&&lamps>=10&&gear!=='8'&&gear!=='R';
   if(page===0){
     c.fillStyle='#384b51';c.fillRect(334,154,1,56);

@@ -22,3 +22,17 @@ export function createGraphics(settings:GraphicsSettings){
     return {renderer,software:glSoftware};
   }catch(error){renderer?.dispose();console.warn('WebGL initialization',error instanceof Error?error.message:error);}
 }
+
+const tiers={
+  performance:{pixels:1.6e6,shadow:0,samples:0,probe:0,floor:.5},
+  medium:{pixels:2.5e6,shadow:1024,samples:0,probe:0,floor:.55},
+  high:{pixels:4.2e6,shadow:2048,samples:0,probe:64,floor:.6},
+  ultra:{pixels:8.3e6,shadow:3840,samples:2,probe:128,floor:.7},
+  extreme:{pixels:14.7e6,shadow:3840,samples:4,probe:256,floor:.8}
+};
+export function graphicsTier(name:string,cpu:boolean,mobile:boolean){
+  const selected=Object.hasOwn(tiers,name)?name as keyof typeof tiers:cpu||mobile?'performance':'high';
+  const tier=tiers[selected];
+  return {...tier,low:!tier.shadow,ultra:tier.shadow>=3840,pixels:cpu&&selected==='performance'?285000:tier.pixels};
+}
+export type Tier=ReturnType<typeof graphicsTier>;

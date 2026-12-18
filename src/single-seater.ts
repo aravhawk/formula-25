@@ -77,6 +77,7 @@ function endplate(side:number){
 }
 function tyreMaterial(tyre:Compound,blur=0){
   const mat=new T.MeshStandardMaterial({map:tireTexture(tyre),roughness:.69,envMapIntensity:.26});
+  mat.bumpMap=mat.map;
   mat.userData.blur={value:blur};
   // Rubber close to the tarmac sees very little of the sky or the HDR dome.
   mat.onBeforeCompile=shader=>{
@@ -93,6 +94,10 @@ function tyreMaterial(tyre:Compound,blur=0){
       vec4 running=texture2D(map,tex);
       vec4 still=texture2D(map,tex+vec2(0.,.5));
       diffuseColor*=mix(still,running,rotationBlur);
+    `).replace('#include <normal_fragment_maps>',`
+      float contact=1.-smoothstep(.19,.26,abs(vMapUv.y-.5));
+      float groove=mix(still.g,running.g,rotationBlur);
+      normal=perturbNormalArb(-vViewPosition,normal,contact*vec2(dFdx(groove),dFdy(groove))*2.7,faceDirection);
     `).replace('#include <opaque_fragment>',`
       vec3 tyreNormal = inverseTransformDirection(normal,viewMatrix);
       outgoingLight *= 0.24 + 0.76 * smoothstep(-0.65,0.56,tyreNormal.y);
@@ -105,14 +110,15 @@ function updateRubber(mat:T.MeshStandardMaterial,d:Drive,i:number,compound:Compo
   const s=d.suspension,speed=s.tread?.[i]??treadVelocity(d,s.steerAngle,i);
   mat.userData.blur.value=.94*(1-Math.exp(-Math.abs(speed)*shutter*.064));
 }
-export function frontAxle(cpu=false){
+export function frontAxle(cpu=false,wear?:T.Texture){
   const group=new T.Group(),chassis=new T.Group(),wheels:T.Group[]=[],arms:{start:T.Vector3;end:T.Vector3;side:number}[]=[],flaps:T.Mesh[]=[];
   group.add(chassis);
   const rubber=[tyreMaterial('MEDIUM'),tyreMaterial('MEDIUM')];
   const carbon=new T.MeshStandardMaterial({color:0x22262d,metalness:.27,roughness:.42});
   const rim=new T.MeshStandardMaterial({color:0x606368,metalness:.65,roughness:.32});
   const ventsMaterial=new T.MeshStandardMaterial({color:0x1c1918,roughness:.85,emissive:0xd6380c,emissiveIntensity:0});
-  const navy=new T.MeshStandardMaterial({color:0x162640,metalness:.24,roughness:.32});
+  const brake=new T.MeshStandardMaterial({map:wear,roughness:.72,emissive:0xff4007,emissiveIntensity:0,side:T.DoubleSide});
+  const navy=new T.MeshPhysicalMaterial({color:0x162640,clearcoat:.75,metalness:.24,roughness:.32});
   const gold=new T.MeshStandardMaterial({color:0xf2ba32,metalness:.18,roughness:.36});
   const wishbones=new T.InstancedMesh(new T.CylinderGeometry(.017,.022,1,7),carbon,12);
   wishbones.instanceMatrix.setUsage(T.DynamicDrawUsage);wishbones.frustumCulled=false;group.add(wishbones);
@@ -129,6 +135,8 @@ export function frontAxle(cpu=false){
         vents.push(new T.BoxGeometry(.008,.042,.014).rotateX(-angle).translate(.161*sign,.191*Math.cos(angle),-.191*Math.sin(angle)));
       }
     }
+    const disc=new T.Mesh(new T.RingGeometry(.088,.177,64).rotateY(Math.PI/2),brake);
+    disc.position.x=-side*.17;spin.add(disc);
     spin.add(new T.Mesh(mergeGeometries(vents),ventsMaterial));vents.forEach(g=>g.dispose());
     for(const [x,y,z,hy] of frontLinks){
       const start=new T.Vector3(side*x,y,z),end=new T.Vector3(side*.76,hy,-1.8);
@@ -147,13 +155,14 @@ export function frontAxle(cpu=false){
   const link=new T.Object3D();
   function update(d:PlayerCar,shutter=1){
     const s=d.suspension;
+    brake.emissiveIntensity=4*Math.max(0,(s.brakeHeat-.38)*1.61)**2;
     ventsMaterial.emissiveIntensity=Math.max(0,(s.brakeHeat-.35)*1.6)**2;
     for(let i=1;i<flaps.length;i++)flaps[i].rotation.z=(d.damage||0)*.055*i;
     chassis.position.y=s.heave;chassis.rotation.set(s.pitch,0,s.roll);
     wheels.forEach((hub,i)=>{
       updateRubber(rubber[i],d,i,d.pit&&d.pit.hold>1.1?d.pit.compound:d.tyre,shutter);
       hub.children[0].position.x=(i?1:-1)*wheelTravel(d.pit,i);
-      hub.position.y=.347+s.contacts[i];hub.rotation.y=-roadWheelAngle(s.steerAngle,i);hub.children[0].rotation.x=s.rotation[i];
+      hub.position.y=.347+s.contacts[i];hub.rotation.z=(i?1:-1)*.042;hub.rotation.y=-roadWheelAngle(s.steerAngle,i);hub.children[0].rotation.x=s.rotation[i];
     });
     for(const [index,arm] of arms.entries()){
       start.copy(arm.start).applyEuler(chassis.rotation);start.y+=s.heave;
@@ -165,7 +174,7 @@ export function frontAxle(cpu=false){
     }
     wishbones.instanceMatrix.needsUpdate=true;
   }
-  return {group,update};
+  return {group,update,chassis};
 }
 const carbon='#22242b';
 function panels(detailed:boolean){
@@ -232,7 +241,7 @@ function profile(driver:RaceCar,body:string,mat:T.Material|null,detailed=false):
 
 export const ghostShell=(driver:RaceCar)=>profile(driver,'#ffffff',null);
 
-export function opponent(driver:RaceCar,software:boolean,parts:CarParts){
+export function opponent(driver:RaceCar,software:boolean,parts:CarParts,diffuser?:T.BufferGeometry){
   const detailed=!software,{geo,part,box}=panels(detailed);
   const paintwork:Partial<Record<Team,string>>={alpine:'#235cbb',red_bull:'#192a48',mercedes:'#536068',williams:'#1753ac',
     haas:'#e5e7ea',mclaren:'#ff7915'};
@@ -324,6 +333,7 @@ export function opponent(driver:RaceCar,software:boolean,parts:CarParts){
   }
   box(.062,.052,.125,0,1.052,.50,carbon);
   box(.398,.046,.074,0,1.085,.50,driver.slot%2?'#f4d64a':carbon);
+  if(diffuser&&detailed)part(diffuser.clone(),carbon);
   const map=paintAtlas(driver,body,stripe);
   const mat=detailed?bodyFinish(map):new T.MeshPhongMaterial({map,vertexColors:true,shininess:30,specular:0x393939,side:T.DoubleSide});
   const merged=mergeGeometries(geo);geo.forEach(g=>g.dispose());

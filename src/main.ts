@@ -251,7 +251,7 @@ const prefs:[string,Preference[]][]=[
     ['headMotion','Head motion',[['on','On'],['off','Off']],'on','Follow cornering and braking loads, suspension movement and a small glance into the turn. Reduced motion on your device overrides this setting.'],
     ['display','Race HUD',Object.entries(displays),'full','Compact shows timing and warnings. Wheel only leaves instruments on the steering wheel, plus the start lights, radio and touch controls. Press V to cycle.'],
     ['halo','Halo pillar',[['soft','Translucent'],['solid','Solid']],'soft','A translucent centre pillar makes it easier to see the car ahead with a single screen. Solid shows the full cockpit frame.'],
-    ['quality','Quality',[['auto','Adaptive'],['ultra','Ultra'],['performance','Performance']],'auto','Ultra adds sharper shadows and mirrors and a higher resolution ceiling. Resolution adjusts to target 120 fps on high-refresh displays.'],
+    ['quality','Quality',[['auto','Auto'],['performance','Mobile / Low'],['medium','Medium'],['high','High'],['ultra','Ultra'],['extreme','Extreme']],'auto','Auto selects for your device. Higher tiers add sharper shadows, reflections and antialiasing. Resolution adapts to frame time.'],
     ['readout','Frame readout',[['on','On'],['off','Off']],'off','Shows resolution, average fps and p95 frame time. At 120 fps each frame has 8.33 ms.']]],
   ['Driving',[
     ['brakeAssist','Braking assist',[['on','On'],['off','Off']],'off','Brakes for corners using the reference line. You still steer, accelerate and brake for traffic.'],

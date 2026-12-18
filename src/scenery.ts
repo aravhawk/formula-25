@@ -462,8 +462,36 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   }
   fence.finish();rails.finish();lighting.finish();
   for(const z of track.zones){label(z[0],-track.at(z[0]).leftWall-1,1.8,'DRS',2.8,1,'#f3f1ed','#222a32');}
+  const protection:T.Matrix4[][]=[[],[],[]];
+  const protectedAt=new Set<number>();
   for(const {at,side,metres} of distanceBoards(track)){
+    if(metres===50&&!software){
+      // The existing solid edge remains the inside face of the barrier.
+      for(let i=0;i<32;i++){
+        const type=urban||i<12?1:0,s=at+49+i*(type?1.41:.736);
+        const offset=-side*(track.wallAt(s,-side)+(type?.33:.38));
+        if(pitStrip(s,L)||!fits(s,offset,.73,1.45))continue;
+        const key=Math.round(s*2);
+        if(protectedAt.has(key))continue;
+        protectedAt.add(key);
+        temp.position.set(...track.position(s,offset));temp.rotation.set(0,-track.at(s).yaw,0);
+        temp.scale.setScalar(1);temp.updateMatrix();protection[type].push(temp.matrix.clone());
+      }
+      if(!urban&&['forest','alpine','hills'].includes(e.land)){
+        for(let j=0;j<12;j++){
+          const s=at+j*6,o=side*(track.wallAt(s,side)+7);
+          if(!fits(s,o,6,6))continue;
+          temp.position.set(...track.position(s,o,-.14));
+          temp.rotation.set(0,j*1.68,0);temp.scale.setScalar(1.2+Math.sin(j)*.64);
+          temp.updateMatrix();protection[2].push(temp.matrix.clone());
+        }
+      }
+    }
     label(at,side*(track.wallAt(at,side)+.78),1.76,String(metres),1.7,1.15,'#faf9e9','#10151d');
+  }
+  for(const [i,key] of ['impact','module','rocks'].entries()){
+    const colors=protection[i].map((_,j)=>new T.Color(i===0?0x22262a:i===2?0x877f71:j%6<3?0xc73228:0xd4d2c6));
+    instanceTiles(course,media.kit.circuit[key],new T.MeshLambertMaterial(),protection[i],colors,true);
   }
   const matrices:T.Matrix4[]=[],tints:T.Color[]=[],batch=media.cpu?'box':null;
   for(const [tint,list] of batches){

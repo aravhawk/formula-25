@@ -1,7 +1,8 @@
 import type {GrandPrix} from './racing.ts';
 import type {PlayerCar,RaceCar} from './field.ts';
 import type {DriverView} from './driver-view.ts';
-import type {Interior} from './interior.ts';
+import {garageKit,type GarageKit} from './garage-kit.ts';
+import {Interior} from './interior.ts';
 import {surfaceY,type RoadSample} from './circuit.ts';
 import {assetUrl,flag,seasonData,type BuildingFootprint} from './assets.ts';
 import {HDRLoader} from 'three/addons/loaders/HDRLoader.js';
@@ -19,7 +20,7 @@ import {jackHeight} from './pit-lane.ts';
 import {shelter} from './surface.ts';
 import {SceneSolids} from './solids.ts';
 import {RearView} from './rear-view.ts';
-import {createGraphics,graphicsPrefs,type GraphicsSettings} from './graphics.ts';
+import {createGraphics,graphicsPrefs,graphicsTier,type Tier,type GraphicsSettings} from './graphics.ts';
 import {TyreMarks} from './race-effects.ts';
 import {lineSpan,guideSpeed,lineColour} from './race-guide.ts';
 import {WorldLite} from './world-lite.ts';
@@ -32,7 +33,7 @@ interface CourseTextures {
   asphalt:T.Texture;
   grass:T.Texture;
   sky:T.Texture;
-  trees:T.Texture[];
+  kit:GarageKit;
   pit:T.Texture;
   crowd:T.Texture;
   concrete:T.Texture;
@@ -51,13 +52,13 @@ let shared:Promise<CourseTextures>|null,hdr:Promise<T.Texture>|null;
 async function textures(software:boolean){
   if(!shared){
     const loader=new T.TextureLoader();
-    const files=['asphalt','grass','sky','tree0','tree1','tree2','pit-facade','grandstand','concrete','guardrail','building0','building1','building2','building3'];
-    shared=Promise.all(files.map(f=>loader.loadAsync(assetUrl(f)))).then(all=>{
-      const [asphalt,grass,sky,t0,t1,t2,pit,crowd,concrete,guardrail,...buildings]=all;
+    const files=['asphalt','grass','sky','pit-facade','grandstand','concrete','guardrail','building0','building1','building2','building3'];
+    shared=Promise.all(files.map(f=>loader.loadAsync(assetUrl(f)))).then(async all=>{
+      const [asphalt,grass,sky,pit,crowd,concrete,guardrail,...buildings]=all;
       for(const t of all)t.colorSpace=T.SRGBColorSpace;
       for(const t of [asphalt,grass,pit,crowd,concrete,guardrail,...buildings])t.wrapS=t.wrapT=T.RepeatWrapping;
       sky.mapping=T.EquirectangularReflectionMapping;
-      return {asphalt,grass,sky,trees:[t0,t1,t2],pit,crowd,concrete,guardrail,buildings,all};
+      return {asphalt,grass,sky,kit:await garageKit(),pit,crowd,concrete,guardrail,buildings,all};
     }).catch(e=>{shared=null;throw e;});
   }
   const media=await shared;
@@ -114,7 +115,7 @@ export class World{
   declare mirrors?:RearView;
   declare wetRoad?:WetRoad;
   declare optics?:Optics;
-  declare interior?:Interior;
+  interior:Interior;
   declare crew?:PitCrew;
   declare rain?:ReturnType<typeof rainField>;
   declare rainLights?:ReturnType<typeof rainLights>;
@@ -124,8 +125,8 @@ export class World{
   static async create(root:HTMLElement,game:GrandPrix,prefs:GraphicsSettings=graphicsPrefs()):Promise<RaceWorld>{
     const graphics=createGraphics(prefs);
     if(!graphics)return new WorldLite(root,game);
-    const {renderer}=graphics,ultra=prefs.quality==='ultra';
-    const software=prefs.quality==='performance'||(graphics.software&&!ultra);
+    const {renderer}=graphics,tier=graphicsTier(prefs.quality,graphics.software,matchMedia('(pointer:coarse)').matches);
+    const software=tier.low;
     try{
       const id=String(game.event.round).padStart(2,'0');
       const loader=new T.TextureLoader();
@@ -135,11 +136,11 @@ export class World{
       // The flag SVGs have a viewBox but no intrinsic pixel dimensions.
       const cloth=emblem&&canvasMap(384,288,c=>c.drawImage(emblem,0,0,384,288));
       if(cloth)cloth.anisotropy=4;
-      const cpu=graphics.software&&!ultra;
+      const cpu=graphics.software&&software;
       for(const t of media.all)if(t.wrapS===T.RepeatWrapping)t.anisotropy=cpu?1:8;
-      const world=new World(root,game,renderer,{...media,land,footprints,flag:cloth,cpu},software,ultra);
-      world.budget=graphics.software&&!ultra?285000:software?1.6e6:ultra?6.2e6:4.2e6;
-      if(displayInterval&&displayInterval<.011)world.budget=Math.min(world.budget,ultra?3.6e6:2.5e6);
+      const world=new World(root,game,renderer,{...media,land,footprints,flag:cloth,cpu},tier);
+      world.budget=tier.pixels;
+      if(displayInterval&&displayInterval<.011&&!tier.ultra)world.budget=Math.min(world.budget,2.5e6);
       renderer.domElement.addEventListener('webglcontextlost',()=>{world.lost=true;},{once:true});
       return world;
     }
@@ -149,26 +150,29 @@ export class World{
       return new WorldLite(root,game);
     }
   }
-  constructor(root:HTMLElement,game:GrandPrix,renderer:T.WebGLRenderer,media:WorldMedia,software:boolean,ultra=false){
+  constructor(root:HTMLElement,game:GrandPrix,renderer:T.WebGLRenderer,media:WorldMedia,tier:Tier){
+    const {low:software,ultra}=tier;
     this.ultra=ultra;this.game=game;this.renderer=renderer;this.media=media;root.replaceChildren(renderer.domElement);
     this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(69,1,.09,3400);
     this.camera.layers.enable(1);this.camera.layers.enable(2);
-    if(!software){this.mirrors=new RearView(ultra);this.mirrors.camera.layers.enable(1);}
+    this.mirrors=new RearView(ultra);this.mirrors.camera.layers.enable(1);
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;
     renderer.shadowMap.enabled=!software&&game.track.event.light!=='night';
-    renderer.shadowMap.type=T.PCFShadowMap;
-    this.software=software;this.pacer=new FramePacer(media.cpu?.8:software?.5:ultra?.7:.6);this.frames=0;this.budget=285000;
+    renderer.shadowMap.type=T.PCFSoftShadowMap;
+    this.software=software;this.pacer=new FramePacer(media.cpu?.8:tier.floor);this.frames=0;this.budget=285000;
     game.solids=new SceneSolids();
     // Resources cover the whole forecast, including a wet restart after a dry save.
     const capacity=conditions[game.setup.weather].water;
     if(capacity&&!software)this.wetRoad=new WetRoad(capacity,game.track);
     this.updateCourse=scenery(this.scene,game.track,media,software,game.solids,ultra,capacity,this.wetRoad,!!game.drying);
+    this.updateCourse.sun?.shadow.mapSize.setScalar(tier.shadow);
     if(!software&&renderer.extensions.has('EXT_color_buffer_float'))
       this.optics=new Optics(renderer,game.event,this.updateCourse.direction);
     if(capacity)this.rain=rainField(this.scene,capacity,software,this.optics);
     this.plumes=new Plumes(this.scene,software,this.wetRoad?.field);
     this.marks=new TyreMarks(this.scene);
-    this.axle=frontAxle(media.cpu);this.scene.add(this.axle.group);
+    this.axle=frontAxle(media.cpu,media.kit.rotor);this.scene.add(this.axle.group);
+    this.interior=new Interior(this.axle.chassis,media.kit,this.mirrors.target.texture,software);
     const shadowTex=canvasMap(128,256,c=>{
       c.scale(32,32);c.translate(2,4);
       const shade=(x:number,y:number,w:number,h:number,opacity:number)=>{
@@ -184,7 +188,7 @@ export class World{
     const shadowGeo=new T.PlaneGeometry(4,8).rotateX(-Math.PI/2);
     const parts=game.ai.length?carParts(software,media.cpu):null;
     const build=(c:RaceCar)=>{
-      const m=opponent(c,software,parts!),shadow=new T.Mesh(shadowGeo,shadowMat);
+      const m=opponent(c,software,parts!,media.kit.driver.diffuser),shadow=new T.Mesh(shadowGeo,shadowMat);
       shadow.position.y=.029;shadow.layers.set(1);m.userData.shadow=shadow;
       this.scene.add(m,shadow);return m;
     };
@@ -219,12 +223,6 @@ export class World{
     this.width=w;this.height=h;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
     const ratio=Math.min(devicePixelRatio||1,this.ultra?3:2,Math.sqrt(this.budget/(w*h)))*this.pacer.scale;
     this.renderer.setDrawingBufferSize(w,h,ratio);this.pixels=Math.floor(w*ratio)+' × '+Math.floor(h*ratio);this.mirrors?.resize(w,h,ratio);
-    if(this.media.cpu){
-      // The lowest quarter is fully behind the survival cell, even at
-      // maximum head travel. Avoid shading it on software rasterizers.
-      this.renderer.setScissor(0,h*.24,w,h);
-      this.renderer.setScissorTest(true);
-    }
     this.wetRoad?.resize(w*ratio,h*ratio);
     this.optics?.resize(this.renderer.domElement.width,this.renderer.domElement.height);
   }
@@ -238,7 +236,7 @@ export class World{
     if(this.wetRoad){this.wetRoad.rain.value=water;this.wetRoad.dryLine.value=dryLine;}
     const cut=!this.frames||dt===0||this.replaying!==!!this.game.replaying;
     // Mirrors and shadows refresh on alternate frames, so every frame carries a similar load.
-    const period=Math.max(2,Math.round((1/30)/this.pacer.interval)),phase=this.frames++%period;
+    const period=Math.max(this.software?5:2,Math.round((1/30)/this.pacer.interval)),phase=this.frames++%period;
     if(this.updateCourse.sun?.castShadow&&(cut||phase===Math.floor(period/2)))this.updateCourse.sun.shadow.needsUpdate=true;
     cam.position.set(eye.x,eye.y,eye.z);cam.rotation.set(eye.pitch,-eye.yaw,eye.roll,'YXZ');
     const fov=eye.fov+(cam.aspect<1?10:0);
@@ -246,6 +244,7 @@ export class World{
     const f=track.at(d.distance),ax=this.axle.group,cs=Math.cos(d.heading),sn=Math.sin(d.heading);
     place(ax.position,f,d.offset);ax.rotation.set(Math.atan(f.grade*cs-f.bank*sn),-f.yaw-d.heading,-Math.atan(f.bank*cs+f.grade*sn),'YXZ');
     this.axle.update(d,eye.shutter);
+    this.interior.update(d,this.game);
     const shadow=this.shadow;
     shadow.position.copy(ax.position);shadow.position.y+=.025;shadow.rotation.copy(ax.rotation);
     this.crew?.update(d);
@@ -335,7 +334,7 @@ export class World{
   }
   dispose(){
     this.updateCourse.dispose?.();
-    this.interior?.dispose();
+    this.media.kit.twill.dispose();this.media.kit.resin.dispose();
     this.optics?.dispose();
     this.mirrors?.dispose();
     this.wetRoad?.dispose();

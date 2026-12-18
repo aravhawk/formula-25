@@ -65,8 +65,9 @@ export class RearView {
     renderer.shadowMap.autoUpdate=true;line.visible=visible;axle.visible=true;
   }
   draw(renderer:T.WebGLRenderer,eye:DriverView,aspect:number){
+    if(!eye.checking)return;
     for(const w of this.windows){
-      w.pane.visible=!w.magnified||!!eye.checking;
+      w.pane.visible=w.magnified&&!!eye.checking;
       w.pane.position.set(w.x+eye.cellX*2/aspect,w.y-eye.cellY*2,0);
     }
     renderer.autoClear=false;renderer.render(this.overlay,this.screen);renderer.autoClear=true;

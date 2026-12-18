@@ -12,6 +12,7 @@ export const lenses={narrow:'53°',normal:'59°',wide:'66°'};
 export class DriverView {
   motion:boolean;
   fovName:keyof typeof angles;
+  vibration=0;
   lateral=0;
   longitudinal=0;
   lookIn=0;
@@ -50,8 +51,14 @@ export class DriverView {
     this.z=road.z+road.nz*drive.offset-cos*forward+sin*side;
     this.y=surfaceY(road,drive.offset)+grade*forward-bank*side+.91+
       (this.motion?.57*ride.heave:0)+jackHeight(drive.pit);
+    if(this.motion){
+      const rpm=drive.engineRPM||0;
+      this.vibration=cut?0:(this.vibration+dt*rpm*Math.PI/30)%(2*Math.PI);
+      this.y+=Math.sin(this.vibration)*.00032*rpm/12500;
+      if(drive.tyres?.surfaces.includes('kerb'))this.y+=.0014*Math.sin(drive.distance*5.7);
+    }
     this.yaw=heading+this.lookIn;
-    this.pitch=Math.atan(grade)-.048+(this.motion?ride.pitch*.5:0);
+    this.pitch=Math.atan(grade)-.048+(this.motion?ride.pitch*.5+this.longitudinal*.003:0);
     this.roll=-Math.atan(bank)*.72+(this.motion?ride.roll*.34:0);
     this.fov=angles[this.fovName];
     this.cellX=this.lateral*.0025-this.lookIn*.28;

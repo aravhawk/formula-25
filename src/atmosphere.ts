@@ -282,7 +282,7 @@ export class Plumes{
     if(d.speed>3){
       if(d.tyres.surfaces.some(s=>s==='gravel'||s==='grass'))emit(d,1,Math.min(160,3*d.speed));
       if(d.tyres.lock>.45||d.wheelspin>.6||Math.abs(d.slipR)>.22)emit(d,2,110);
-      if(d.hit>.2||d.wallSide||(!game.water&&d.speed>63&&d.suspension.heave<-.045))emit(d,3,d.hit>.2?460:160);
+      if(d.hit>.2||d.wallSide||(!game.water&&d.speed>63&&(d.suspension.heave<-.045||d.tyres.surfaces.includes('kerb'))))emit(d,3,d.hit>.2?460:160);
       if(game.water)emit(d,0,thrownWater(game,d)*Math.min(230,4*d.speed));
     }
     for(const car of game.ai){
