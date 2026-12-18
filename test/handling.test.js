@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/racing.ts';
-import {contain} from '../src/contact.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,FlyingLap,STEP,setupCircuit} from '../src/sim/racing.ts';
+import {contain} from '../src/sim/contact.ts';
 import {control} from './driver.js';
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar'),circuit=round=>setupCircuit(new Circuit(json(String(round).padStart(2,'0'))),events[round-1]);
 const monza=circuit(16);
 // A car on Monza's main straight with direct steering, so the tests see the chassis without the steering assist.

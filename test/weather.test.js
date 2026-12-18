@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
-import {captureGame,restoreGame} from '../src/checkpoint.ts';
-import {scheduledStop} from '../src/pit-lane.ts';
-import {conditions} from '../src/setup.ts';
-import {tyreMargin} from '../src/tyres.ts';
-import {Replay} from '../src/replay.ts';
-import {laneWater,clearingPlan,strategyNote,updateWeather,waterAt} from '../src/weather.ts';
-import {sprayLoad,thrownWater} from '../src/surface.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/sim/racing.ts';
+import {captureGame,restoreGame} from '../src/sim/checkpoint.ts';
+import {scheduledStop} from '../src/sim/pit-lane.ts';
+import {conditions} from '../src/sim/setup.ts';
+import {tyreMargin} from '../src/sim/tyres.ts';
+import {Replay} from './replay.js';
+import {laneWater,clearingPlan,strategyNote,updateWeather,waterAt} from '../src/sim/weather.ts';
+import {sprayLoad,thrownWater} from '../src/sim/surface.ts';
 import {control} from './driver.js';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar'),event=events[0],track=setupCircuit(new Circuit(json('01')),event);
 const setup={weather:'clearing'},race=(laps=3)=>new GrandPrix(track,event,laps,'race',2,setup);
 const advance=(game,time)=>{game.raceTime=time;updateWeather(game);};

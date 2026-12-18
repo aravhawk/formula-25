@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
-import {engineerCall,pitAdvice,pitWindow,stopsRequired} from '../src/strategy.ts';
-import {pitStep,PIT_ENTRY} from '../src/pit-lane.ts';
-import {captureGame,restoreGame} from '../src/checkpoint.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/sim/racing.ts';
+import {engineerCall,pitAdvice,pitWindow,stopsRequired} from '../src/sim/strategy.ts';
+import {pitStep,PIT_ENTRY} from '../src/sim/pit-lane.ts';
+import {captureGame,restoreGame} from '../src/sim/checkpoint.ts';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar');
 function race(round=1,tyre='MEDIUM',laps,weather='dry'){
   const event=events[round-1],t=setupCircuit(new Circuit(json(String(round).padStart(2,'0'))),event);

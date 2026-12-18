@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {setupCircuit,FlyingLap,STEP} from '../src/racing.ts';
-import {presets,assistsFor} from '../src/driving.ts';
-import {clamp,mod} from '../src/data.ts';
-import {lineCurvature} from '../src/pace.ts';
-import {wrap} from '../src/physics.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {setupCircuit,FlyingLap,STEP} from '../src/sim/racing.ts';
+import {presets,assistsFor} from '../src/sim/driving.ts';
+import {clamp,mod} from '../src/sim/data.ts';
+import {lineCurvature} from '../src/sim/pace.ts';
+import {wrap} from '../src/sim/physics.ts';
 import {control} from './driver.js';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar');
 const circuit=e=>setupCircuit(new Circuit(json(String(e.round).padStart(2,'0'))),e);
 

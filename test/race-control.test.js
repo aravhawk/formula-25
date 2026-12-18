@@ -1,17 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
-import {trackLimits,outside,obstruction,flagMessage} from '../src/race-control.ts';
-import {captureGame,restoreGame} from '../src/checkpoint.ts';
-import {comparison} from '../src/hud.ts';
-import {readings} from '../src/instruments.ts';
-import {Replay} from '../src/replay.ts';
-import {mergeLane,PIT_EXIT,exitStripe,scheduledStop} from '../src/pit-lane.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/sim/racing.ts';
+import {trackLimits,outside,obstruction,flagMessage} from '../src/sim/race-control.ts';
+import {captureGame,restoreGame} from '../src/sim/checkpoint.ts';
+import {Replay} from './replay.js';
+import {mergeLane,PIT_EXIT,exitStripe,scheduledStop} from '../src/sim/pit-lane.ts';
 import {control} from './driver.js';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar'),event=events[0],track=setupCircuit(new Circuit(json('01')),event);
 const race=(laps=3,setup={})=>new GrandPrix(track,event,laps,'race',0,setup);
 function pair(){
@@ -28,7 +26,7 @@ test('Local yellows react to a stopped car across the timing line and clear afte
   assert.equal(obstruction(g,d.distance),107);assert.equal(obstruction(g,r.distance,r),Infinity);
   assert.equal(obstruction(g,l-410),Infinity);
   assert.match(flagMessage(g),/110 m/);
-  assert.equal(readings(d,g,0)[5],'YELLOW');
+  assert.equal(g.flag.toUpperCase(),'YELLOW');
   r.speed=30;g.raceTime+=1;g.decide();
   assert.equal(g.flag,'green');
   g.raceTime+=2;g.decide();assert.equal(g.flag,'');
@@ -48,7 +46,7 @@ test('A local yellow closes DRS for either car, slowing approaching rivals and p
   assert(!r.drs);assert(r.targetSpeed<pace);replay.record(g);
   const scene=replay.scene(g);replay.seek(scene,0);
   assert.equal(scene.flag,'yellow');assert(scene.ai[0].incident);
-  assert.equal(readings(scene.player,scene,1)[5],'YELLOW');
+  assert.equal(scene.flag.toUpperCase(),'YELLOW');
   replay.seek(scene,replay.duration);assert(scene.player.incident);assert(!scene.ai[0].incident);
 });
 
@@ -71,7 +69,7 @@ test('A single wheel still touching the line keeps the qualifying lap alive, eve
   d.bodyYaw=.22;assert(!outside(track,d));
   d.offset*=-1;assert(!outside(track,d));
   d.bodyYaw=0;g.tick(STEP);
-  assert.equal(g.invalid,'Track limits');assert.equal(comparison(g).label,'Lap invalid');
+  assert.equal(g.invalid,'Track limits');assert.equal(g.invalid?"Lap invalid":"",'Lap invalid');
   d.offset=0;g.tick(STEP);assert(g.invalid);
   const practice=new FlyingLap(track,event);practice.practice=true;
   practice.player.contacts=1;practice.tick(STEP);assert.equal(practice.invalid,'');

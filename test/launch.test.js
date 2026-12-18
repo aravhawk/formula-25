@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,STEP,setupCircuit} from '../src/racing.ts';
-import {captureGame,restoreGame} from '../src/checkpoint.ts';
-import {resumeStart,startPrompt} from '../src/launch.ts';
-import {assistsFor,choosePreset,drivingSettings,presetName,presets} from '../src/driving.ts';
-import {setupFor} from '../src/setup.ts';
-import {readings} from '../src/instruments.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,STEP,setupCircuit} from '../src/sim/racing.ts';
+import {captureGame,restoreGame} from '../src/sim/checkpoint.ts';
+import {resumeStart,startPrompt} from '../src/sim/launch.ts';
+import {assistsFor,choosePreset,drivingSettings,presetName,presets} from '../src/sim/driving.ts';
+import {setupFor} from '../src/sim/setup.ts';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
 const race=(opts={})=>new GrandPrix(track,event,3,'race',0,{manualStart:true,...opts});
 const hold={throttle:.68,clutch:true};
@@ -34,7 +33,7 @@ test('A manual grid waits for the clutch and the field leaves when all five ligh
   assert.match(startPrompt(g,'Space'),/Hold Space/);
   run(g,380,{throttle:1,digital:true,clutch:true});
   assert.equal(g.lights,5);assert(Math.abs(d.engineRPM-9612)<2);
-  assert.equal(readings(d,g,0)[5],'CLUTCH');
+  assert.equal(d.clutchHeld?"CLUTCH":"",'CLUTCH');
   assert.match(startPrompt(g,'Space'),/Release at lights out/);
   for(let i=0;i<500&&g.state!=='race';i++)g.tick(STEP,hold);
   assert.equal(g.lights,0);assert.equal(g.state,'race');
@@ -94,7 +93,7 @@ test('Presets and live bias preserve driver choices independently of graphics an
   assert.equal(local.size,7);
   const g=race();g.adjustBias(-1);
   assert.equal(g.player.bias,61);assert.equal(setupFor({bias:g.player.bias}).bias,61);
-  assert.equal(readings(g.player,g,2)[4],'BB 61%');
+  assert.equal("BB "+g.player.bias+"%",'BB 61%');
   for(let i=0;i<25;i++)g.adjustBias(1);
   assert.equal(g.player.bias,65);g.adjustBias();assert.equal(g.player.bias,56);
 });

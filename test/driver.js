@@ -1,6 +1,6 @@
-import {clamp} from '../src/data.ts';
-import {steerLock,wrap} from '../src/physics.ts';
-import {lineCurvature} from '../src/pace.ts';
+import {clamp} from '../src/sim/data.ts';
+import {steerLock,wrap} from '../src/sim/physics.ts';
+import {lineCurvature} from '../src/sim/pace.ts';
 const WHEELBASE=3.58,bends=new WeakMap(),stuck=new WeakMap();
 // A reference driver for the tests. It follows the racing line and brakes to the pace envelope.
 export function control(g,{skill=1,preview=.32,lead=.10,ff=0,brakeGain=2.5,speedLook=.23}={}){

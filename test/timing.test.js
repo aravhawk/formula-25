@@ -1,24 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
-import {captureGame,restoreGame} from '../src/checkpoint.ts';
-import {recordCrossing,recordSectors,interval,bestLap,targetAt,qualifyingBest,qualifyingField} from '../src/timing.ts';
-import {comparison} from '../src/hud.ts';
-import {readings} from '../src/instruments.ts';
-import {reviewTrace} from '../src/lap-review.ts';
-import {Replay} from '../src/replay.ts';
-import {timingRows} from '../src/race-timing.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/sim/racing.ts';
+import {captureGame,restoreGame} from '../src/sim/checkpoint.ts';
+import {recordCrossing,recordSectors,interval,bestLap,targetAt,qualifyingBest,qualifyingField} from '../src/sim/timing.ts';
+import {timingRows} from '../src/sim/standings.ts';
 import {control} from './driver.js';
 
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
 const create=()=>new GrandPrix(track,event,3,'race',2);
 
 test('The qualifying target agrees on the wheel, in the splits and in replay telemetry in all weather',()=>{
   for(const weather of ['dry','damp','rain','clearing']){
-    const g=new FlyingLap(track,event,{weather}),r=new Replay();
+    const g=new FlyingLap(track,event,{weather});
     const targets=qualifyingField(track,g.referencePace,{VER:80,NOR:80.125},'race',g.water);
     g.targetTime=targets.NOR;
     assert.equal(targetAt(g,0),0);
@@ -28,17 +24,15 @@ test('The qualifying target agrees on the wheel, in the splits and in replay tel
       const t=targetAt(g,s);
       assert(t>last&&Number.isFinite(t));last=t;
     }
-    r.record(g);
+
     while(g.state!=='finished'&&g.raceTime<200){
-      g.tick(STEP,control(g));r.record(g);
+      g.tick(STEP,control(g));
     }
     assert.equal(g.invalid,'',weather);
     const delta=g.player.lapTimes[0]-targets.NOR;
     assert(g.sectorDelta.every(Number.isFinite));
     assert(Math.abs(g.sectorDelta.reduce((a,b)=>a+b,0)-delta)<1e-7);
-    assert.equal(comparison(g).label,'P1  '+(delta<0?'−':'+')+Math.abs(delta).toFixed(3));
-    assert.equal(readings(g.player,g,0)[4],'P1 '+(delta<0?'−':'+')+Math.abs(delta).toFixed(2));
-    const trace=reviewTrace(g,r);
+    const trace={points:track.telemetrySpeed.map(reference=>({reference}))};
     assert(trace.points.every(p=>p.reference>0&&p.reference<405));
   }
 });

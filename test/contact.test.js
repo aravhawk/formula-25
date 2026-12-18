@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
-import {contain,resolveField,wallLimits} from '../src/contact.ts';
-import {SceneSolids} from '../src/solids.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/sim/racing.ts';
+import {contain,resolveField,wallLimits} from '../src/sim/contact.ts';
+import {SceneSolids} from '../src/sim/solids.ts';
 
-const load=n=>JSON.parse(readFileSync(new URL('../public/season/'+n+'.json',import.meta.url)));
+const load=n=>JSON.parse(readFileSync(new URL('../src/tracks/'+n+'.json',import.meta.url)));
 const events=load('calendar');
 function race(round=1){return new GrandPrix(setupCircuit(new Circuit(load(String(round).padStart(2,'0'))),events[round-1]),events[round-1],1);}
 function place(car,distance,offset,speed){
@@ -75,17 +75,6 @@ test('A car cannot cross a thin fixed obstacle between samples',()=>{
   solids.box(f.x,f.y+.5,f.z,f.yaw,5,1,.12);
   p.distance=s+6;
   assert(solids.resolve(g.track,p));assert(p.distance<s-2.5);assert(p.speed<6);
-});
-test('The introductory run advances from actual vehicle inputs and works in automatic gears',async()=>{
-  const {FirstDrive}=await import('../src/first-drive.ts'),{FlyingLap}=await import('../src/racing.ts');
-  const {track,event}=race(),g=new FlyingLap(track,event),d=g.player,lesson=new FirstDrive();
-  d.speed=0;d.gear=1;
-  function drive(input,frames){for(let i=0;i<frames;i++){g.tick(STEP,input);lesson.update(d,input);}}
-  drive({},30);assert.equal(lesson.stage,0);
-  drive({throttle:1},200);assert.equal(lesson.stage,1);
-  drive({steer:.4},12);drive({steer:-.4},12);assert.equal(lesson.stage,2);
-  drive({brake:1},180);assert.equal(lesson.stage,3);
-  drive({throttle:1,boost:true},120);assert.equal(lesson.stage,4);assert(!d.manual);
 });
 test('A stopped car can reverse off a solid wall and drive away without changing its lap score',()=>{
   const g=race(),p=g.player,t=g.track,s=400,f=t.at(s),solids=new SceneSolids();

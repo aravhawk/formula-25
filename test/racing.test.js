@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {Circuit} from '../src/circuit.ts';
-import {GrandPrix,STEP,qualifyingSlot,setupCircuit} from '../src/racing.ts';
+import {Circuit} from '../src/sim/circuit.ts';
+import {GrandPrix,STEP,qualifyingSlot,setupCircuit} from '../src/sim/racing.ts';
 import {control} from './driver.js';
-const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
+const json=name=>JSON.parse(readFileSync(new URL('../src/tracks/'+name+'.json',import.meta.url)));
 const events=json('calendar');
 function create(e,laps=1){return new GrandPrix(setupCircuit(new Circuit(json(String(e.round).padStart(2,'0'))),e),e,laps);}
 test('Season has 24 different 2025 tracks and complete rosters',()=>{
@@ -57,16 +57,9 @@ test('Every venue ranks a qualifying lap against timed rivals, including Miami',
  assert.equal(qualifyingSlot(grid,{VER:86.204},90),null);
 });
 test('A solo flying lap produces one valid qualifying time',async()=>{
- const {FlyingLap}=await import('../src/racing.ts');const prep=create(events[11]);const g=new FlyingLap(prep.track,prep.event);
+ const {FlyingLap}=await import('../src/sim/racing.ts');const prep=create(events[11]);const g=new FlyingLap(prep.track,prep.event);
  for(let i=0;i<25000&&g.state!=='finished';i++)g.tick(STEP,control(g));
  assert.equal(g.player.lapTimes.length,1);assert.equal(g.state,'finished');assert.equal(g.ai.length,0);
-});
-test('Championship awards points across rounds and breaks ties by countback',async()=>{
- const {championshipTable}=await import('../src/championship.ts');
- const race=(points,pos)=>({rows:[{id:'YOU',name:'You',team:'red_bull',points:points[0],position:pos[0]},
-   {id:'NOR',name:'Lando Norris',team:'mclaren',points:points[1],position:pos[1]}]});
- const rows=championshipTable([race([25,18],[1,2]),race([8,15],[6,3])]);
- assert.equal(rows[0].id,'YOU');assert.equal(rows[0].points,33);
 });
 test('Six sprint weekends use real 20-car grids, sprint points and free tyre choice',()=>{
  const sprints=json('sprints');assert.equal(Object.keys(sprints).length,6);
@@ -78,14 +71,12 @@ test('Six sprint weekends use real 20-car grids, sprint points and free tyre cho
    assert.equal(game.player.slot,s.grid.indexOf('VER'));
  }
 });
-test('Geographic terrain, mapped structures and measured pace cover every venue',()=>{
+test('Measured pace and timing cover every venue',()=>{
   for(const e of events){
-    const id=String(e.round).padStart(2,'0'),src=json(id),buildings=json('buildings-'+id);
+    const id=String(e.round).padStart(2,'0'),src=json(id);
     assert.equal(src.line.length,src.points.length);assert.equal(src.speed.length,src.points.length);
     assert(src.line.every(v=>Number.isFinite(v)&&Math.abs(v)<5));
-    assert(src.speed.every(v=>v>15&&v<380));assert(buildings.length>0);
-    assert.equal(src.terrain.heights.length,src.terrain.rows*src.terrain.columns);
-    assert(src.terrain.heights.every(Number.isFinite));
+    assert(src.speed.every(v=>v>15&&v<380));
     const track=create(e).track;
     assert.equal(track.referenceTime(0),0);
     assert(Math.abs(track.referenceTime(track.length)-e.reference)<.001);
