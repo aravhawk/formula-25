@@ -1,3 +1,4 @@
+import type {MotorState} from './v6.ts';
 import type {RaceState} from './racing.ts';
 import {gainFor,type Channel} from './levels.ts';
 import {clamp,mod} from './data.ts';
@@ -71,6 +72,7 @@ export class MotorAudio {
   declare echo:GainNode;
   declare exhaust:BiquadFilterNode;
   declare buses:Record<'engine'|'surface'|'traffic',GainNode>;
+  declare unit?:AudioWorkletNode;
   declare motor:Voice;
   declare intake:Voice;
   declare turbo:Voice;
@@ -158,14 +160,28 @@ export class MotorAudio {
     this.service=noise(ctx,source,surface,'bandpass',1550,4.2);
     this.out=master;
   }
+  async installUnit(ctx:AudioContext){
+    if(!ctx.audioWorklet)return;
+    try{
+      const {default:url}=await import('./v6.worklet.ts?worker&url');
+      await ctx.audioWorklet.addModule(url);
+      const unit=new AudioWorkletNode(ctx,'formula-v6',{numberOfInputs:0,outputChannelCount:[1]});
+      unit.onprocessorerror=()=>{unit.disconnect();this.unit=undefined;};
+      unit.connect(this.exhaust);this.unit=unit;
+    }catch{
+      // Offline upgrades and insecure LAN origins can lack the worklet.
+      // The pressure loops stay connected for instant fallback.
+    }
+  }
   async arm(){
     try{
-      if(!this.ctx){this.ctx=new AudioContext();this.create(this.ctx);}
+      if(!this.ctx){this.ctx=new AudioContext();this.create(this.ctx);void this.installUnit(this.ctx);}
       await this.ctx.resume();
     }catch{/* The race is playable without audio. */}
   }
   silence(){
     if(this.out)set(this.out.gain,0,this.ctx.currentTime,.018);
+    this.unit?.port.postMessage(null);
     this.lastGear=null;this.last=null;this.lastLoad=null;this.spool=null;this.blip=0;
     this.lastReady=false;
   }
@@ -188,12 +204,15 @@ export class MotorAudio {
     const jitter=.0028*Math.sin(t*36)+.0021*Math.sin(t*89)+(steady?.015*Math.sin(t*92):0);
     const base=rpm/120*pitchScale*(1+jitter+.077*this.blip);
     const cut=rpm>13320&&Math.sin(t*93)<0?.25:steady&&Math.sin(t*92)<0?.69:1;
-    note(this.motor,base/CYCLE_HZ,(.19+.50*fuel+.10*d.rpm)*cut,t,.008);
-    note(this.intake,base/CYCLE_HZ,(.45+.37*fuel+.11*d.rpm)*cut,t,.016);
+    this.unit?.port.postMessage({rpm,load,gear:d.gear,rate,cut:d.shiftCut>0||cut<.4,
+      electric:pace*(d.boost?1:-Math.min(1,(d.harvestKW||0)/120))} satisfies MotorState);
+    const backing=this.unit?.21:1;
+    note(this.motor,base/CYCLE_HZ,backing*(.19+.50*fuel+.10*d.rpm)*cut,t,.008);
+    note(this.intake,base/CYCLE_HZ,(this.unit?.46:1)*(.45+.37*fuel+.11*d.rpm)*cut,t,.016);
     set(this.exhaust.frequency,1400+1300*d.rpm+load*3150,t,.024);
     const spool=d.rpm*(.28+.72*load);
     this.spool=(this.spool??spool)+(spool-(this.spool??spool))*(1-Math.exp(-dt*6));
-    note(this.turbo,(620+this.spool*1580)*pitchScale,.023*this.spool+.027*Math.max(0,this.spool-spool),t,.09);
+    note(this.turbo,(620+this.spool*1580)*pitchScale,backing*(.023*this.spool+.027*Math.max(0,this.spool-spool)),t,.09);
     note(this.gears,(140+v*15.8)*pitchScale,.066*pace*(1.3-load*.5),t);
     if(game.drsReady&&!this.lastReady&&dt){
       const signal=this.drsSignal;
@@ -201,7 +220,7 @@ export class MotorAudio {
       set(signal.gain,.155,t,.003);set(signal.gain,0,t+.077,.009);
     }
     this.lastReady=!!game.drsReady;
-    note(this.hybrid,(365+rpm*.112)*pitchScale,(d.boost?.036:.00031*(d.harvestKW||0))*pace,t);
+    note(this.hybrid,(365+rpm*.112)*pitchScale,backing*(d.boost?.036:.00031*(d.harvestKW||0))*pace,t);
     note(this.dump,2300+this.spool*1520,Math.max(0,this.spool-spool)*.31,t,.046);
     if(this.lastGear&&this.lastGear!==d.gear){
       // Unload the gearbox, then seat the next dog ring. On downshifts
@@ -220,11 +239,12 @@ export class MotorAudio {
     const hiss=surfaceWater(game.track,d.distance,game.rain??game.water)*.18+wet*.61*pace;
     note(this.rain,2600+pace*1050-spray*1050,hiss+spray*.78+lift*.16,t,.065);
     const tyres=d.tyres,surface=tyres.surfaces;
-    const uneven=surface.includes('gravel')?.78:surface.includes('grass')?.52:surface.includes('kerb')?.46:.07;
+    const kerb=surface.includes('kerb');
+    const uneven=surface.includes('gravel')?.78:surface.includes('grass')?.52:kerb?.64+.21*Math.cos(d.distance*4.7):.07;
     const [fl,fr,rl,rr]=d.suspension.contacts;
     const rough=Math.min(.7,Math.max(Math.abs(fl),Math.abs(fr),Math.abs(rl),Math.abs(rr))*9);
     note(this.road,94+v*1.85,(uneven+rough)*Math.min(v/22,1),t,.024);
-    const slip=d.pit?0:Math.max(d.slip,.23*clamp((Math.abs(d.lateralG)-2.5)/2,0,1));
+    const slip=d.pit?0:Math.max(d.slip,tyres.lock,.23*clamp((Math.abs(d.lateralG)-2.5)/2,0,1));
     const pitch=725+slip*195+45*Math.sin(t*26)+24*Math.sin(t*63);
     note(this.skid,pitch,slip*.75,t,.043);
     note(this.chirp,pitch*1.08,slip**2*.065*(1-.62*wet),t,.052);
