@@ -19,9 +19,9 @@ export class RearView {
   overlay:T.Scene;
   screen:T.OrthographicCamera;
   windows:MirrorWindow[];
-  constructor(ultra=false){
+  constructor(ultra=false,hdr=true){
     this.ultra=ultra;
-    this.target=new T.WebGLRenderTarget(3,1,{type:T.HalfFloatType});
+    this.target=new T.WebGLRenderTarget(3,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType});
     this.camera=new T.PerspectiveCamera(40,3,.35,310);
     this.overlay=new T.Scene();this.screen=new T.OrthographicCamera(-1,1,1,-1,.01,5);this.screen.position.z=1;
     this.windows=[...document.querySelectorAll<HTMLCanvasElement>('.mirror')].map(canvas=>{

@@ -5,7 +5,7 @@ settings:
   excludeLinksFromLockfile: false
 
 patchedDependencies:
-  '@types/three@0.180.0': 784e1d32380103ac2fd21ea50ab4ca97a34b2c0c1a57feac96868a3a8d9462e4
+  '@types/three@0.180.0': 458366d1920f7bcf7f05b48c60560e4dfd0671c4d43909f52c3a458925154c3d
 
 importers:
 
@@ -20,7 +20,7 @@ importers:
         version: 24.19.5
       '@types/three':
         specifier: 0.180.0
-        version: 0.180.0(patch_hash=784e1d32380103ac2fd21ea50ab4ca97a34b2c0c1a57feac96868a3a8d9462e4)
+        version: 0.180.0(patch_hash=458366d1920f7bcf7f05b48c60560e4dfd0671c4d43909f52c3a458925154c3d)
       '@types/w3c-web-hid':
         specifier: 1.0.7
         version: 1.0.7
@@ -774,7 +774,7 @@ snapshots:
 
   '@types/stats.js@0.17.4': {}
 
-  '@types/three@0.180.0(patch_hash=784e1d32380103ac2fd21ea50ab4ca97a34b2c0c1a57feac96868a3a8d9462e4)':
+  '@types/three@0.180.0(patch_hash=458366d1920f7bcf7f05b48c60560e4dfd0671c4d43909f52c3a458925154c3d)':
     dependencies:
       '@dimforge/rapier3d-compat': 0.12.0
       '@tweenjs/tween.js': 23.1.3

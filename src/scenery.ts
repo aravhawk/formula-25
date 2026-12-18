@@ -96,7 +96,7 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   sun.position.copy(sunlight);scene.add(sun,sun.target);
   sun.castShadow=!software&&!night&&water<.8;
   if(sun.castShadow){Object.assign(sun.shadow.camera,{left:-54,right:54,top:65,bottom:-52,near:-120,far:210});
-    sun.shadow.camera.updateProjectionMatrix();sun.shadow.mapSize.setScalar(ultra?3072:2048);
+    sun.shadow.camera.updateProjectionMatrix();
     // The renderer refreshes the map on the frames World asks for.
     sun.shadow.autoUpdate=false;sun.shadow.needsUpdate=true;sun.shadow.normalBias=.026;sun.shadow.bias=-.00018;}
   scene.environment=software?null:(night||dusk||water?sky:media.hdr);
@@ -300,6 +300,9 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   const gulf=[4,5,23,24].includes(e.round);
   const tents=gulf?canopies(course):null;
   const masts:Point3[]=[];
+  const spectators:T.Matrix4[]=[],jerseys:T.Color[]=[];
+  const crowdRand=random(457);
+  const trusses:T.Matrix4[]=[];
   function stand(s:number,side:number,len:number){
     const f=track.at(s);
     let o=side*(limit(f,side)+13);
@@ -329,6 +332,15 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
       const across=side*(-5+i*1.29),y=.87+i*.74;
       seating.quad(place(-len/2,across,y),place(len/2,across,y),place(len/2,across+side*.32,y+1.27),place(-len/2,across+side*.32,y+1.27),white,len/13,.145,i*.117);
       part(0,across+side*.61,y-.05,1.35,.13,len,'#485469');
+      if(!software)for(let j=-len*.48;j<len*.48;j+=.62){
+        if(crowdRand()<.28)continue;
+        const height=.42+.18*crowdRand();
+        temp.position.set(...place(j,across+side*.26,y+1.01));temp.rotation.set(0,-f.yaw,0);
+        temp.scale.set(.32,height,.47);temp.updateMatrix();spectators.push(temp.matrix.clone());
+        jerseys.push(new T.Color([0xc43a2f,0xb0bfcd,0x233345,0x617188,0xee9434][Math.floor(5*crowdRand())]));
+        temp.position.y+=height*.5+.07;temp.scale.set(.19,.255,.188);temp.updateMatrix();
+        spectators.push(temp.matrix.clone());jerseys.push(new T.Color(0x492f26));
+      }
     }
     course.add(seating.mesh(crowdMat));
     part(0,-side*5,.54,.4,1.08,len,'#7f8991');
@@ -336,6 +348,11 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
     for(const along of [-.45,0,.45]){
       part(along*len,side*4,4,.24,8,.24,'#66727a');
       part(along*len,0,7.92,11,.2,.14,'#707d85');
+      if(!software)for(let j=0;j<12;j++){
+        temp.position.set(...place(along*len,(j-5.5)*.88,7.59));
+        temp.rotation.set(0,-f.yaw,j%2?.57:-.57,'YXZ');temp.scale.set(1.07,.065,.073);
+        temp.updateMatrix();trusses.push(temp.matrix.clone());
+      }
       part(along*len,-side*5.65,3.98,.117,7.96,.117,'#79848c');
       for(let i=0;i<13;i++)part(along*len,side*(-5.6+i*.83),.93+i*.47,.88,.1,1.05,'#92969b');
     }
@@ -514,6 +531,12 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   for(const [i,key] of ['impact','module','rocks'].entries()){
     const colors=protection[i].map((_,j)=>new T.Color(i===0?0x22262a:i===2?0x877f71:j%6<3?0xc73228:0xd4d2c6));
     instanceTiles(course,media.kit.circuit[key],new T.MeshLambertMaterial(),protection[i],colors,true);
+  }
+  if(spectators.length){
+    const start=course.children.length;
+    instanceTiles(course,new T.IcosahedronGeometry(.56,0),new T.MeshLambertMaterial(),spectators,jerseys);
+    for(let i=start;i<course.children.length;i++)course.children[i].userData.range=140;
+    instanceTiles(course,cubes,new T.MeshLambertMaterial({color:0xb2b6b9}),trusses,null,true);
   }
   const matrices:T.Matrix4[]=[],tints:T.Color[]=[],batch=media.cpu?'box':null;
   for(const [tint,list] of batches){

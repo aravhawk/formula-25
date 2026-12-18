@@ -6,7 +6,8 @@ import {wheelAngle} from '../src/interior.ts';
 
 test('The generated kit keeps compressed, three-dimensional parts at the runtime pivots',()=>{
   for(const [name,parts] of Object.entries({
-    driver:['carbon','paint','hoop','pillar','wheelCarbon','wheelGrip','wheelSuit','diffuser','metal','wheelStitch'],
+    driver:['carbon','paint','hoop','pillar','wheelCarbon','wheelGrip','wheelSuit','metal','wheelStitch'],
+    rival:['shell0','shell1','shell2','pod0','pod1','diffuser'],
     circuit:['canopy0','canopy1','canopy2','module','impact','rocks']
   })){
     const bytes=readFileSync(new URL('../public/models/'+name+'.glb',import.meta.url));

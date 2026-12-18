@@ -21,6 +21,7 @@ function terrainHeight(terrain:Circuit['terrain'],x:number,z:number){
 export function mappedBuildings(course:T.Group,track:Circuit,media:WorldMedia,solids:SceneSolids,clearance:CourseClearance,venues:CourseClearance,grid:TerrainGrid){
   const night=track.event.light==='night',monaco=track.event.round===8;
   const visible:BuildingFootprint[]=[];
+  const piers:T.Matrix4[]=[];
   const walls=[0,1].map(i=>{
     const map=media.buildings[(night?2:0)+i];
     const material=new T.MeshLambertMaterial({map,side:T.DoubleSide,vertexColors:true,
@@ -79,6 +80,18 @@ export function mappedBuildings(course:T.Group,track:Circuit,media:WorldMedia,so
         const rise=(top-y)/(monaco?21:28);
         mat.quad([a.x,y,a.y],[b.x,y,b.y],[b.x,top,b.y],[a.x,top,a.y],tint,
           wide/(monaco?27:35),rise,-rise,null,[shade,shade,tint,tint]);
+        // Support the upper concourse around the Yas Marina hairpin.
+        // Do not place a column in runoff or through a spectator stand.
+        if(track.event.round===24&&bottom>0){
+          const bays=Math.ceil(wide/14);
+          for(let j=0;j<bays;j++){
+            const post=a.clone().lerp(b,(j+.5)/bays);
+            const ground=Math.min(base,groundHeight(grid,post.x,post.y)-1);
+            if([clearance,venues].some(zone=>zone.intersects(post.x,post.y,0,1.6,1.6,ground,y)))continue;
+            const pose=new T.Matrix4().makeScale(1.04,y-ground,1.04);
+            piers.push(pose.setPosition(post.x,(ground+y)/2,post.y));
+          }
+        }
         if(lit)outlines.quad([a.x,top,a.y],[b.x,top,b.y],[b.x,top+.67,b.y],[a.x,top+.67,a.y],led[index%4]);
         if(monaco&&dist<120&&wide>4&&height>5){
           // Thin projecting balcony slabs break up near facades in profile.
@@ -94,12 +107,22 @@ export function mappedBuildings(course:T.Group,track:Circuit,media:WorldMedia,so
     for(const tri of triangles){
       const [a,b,c]=tri.map((i):Point3=>[vertices[i].x,top,vertices[i].y]);
       roofs.quad(a,b,c,c,roofTint);
+      if(bottom>0){
+        a[1]=b[1]=c[1]=base+bottom;
+        roofs.quad(c,b,a,a,shade);
+      }
     }
   }
   if(monaco)terraces(course,track,media,grid,clearance,venues,visible,walls[0],roofs);
   const first=course.children.length;
   for(const batch of [...walls,roofs])batch.finish();
   for(let i=first;i<course.children.length;i++)course.children[i].castShadow=true;
+  if(piers.length){
+    const posts=new T.InstancedMesh(new T.CylinderGeometry(.64,.48,1,10),
+      new T.MeshLambertMaterial({color:0xbababa}),piers.length);
+    piers.forEach((m,i)=>posts.setMatrixAt(i,m));
+    posts.computeBoundingSphere();posts.castShadow=posts.receiveShadow=true;course.add(posts);
+  }
   outlines.finish();
   return visible;
 }

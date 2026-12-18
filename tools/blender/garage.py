@@ -146,9 +146,9 @@ for s in [-1, 1]:
 pad('wheelCarbon', 0, .002, 0, .093, .069, .015, .22, 40)
 pad('wheelGrip', 0, .019, .014, .066, .037, .003, .2)
 for x, color in [(-.058, 'Gold'), (0, 'Red'), (.058, 'Blue')]:
-    for j in range(16):
-        a = j*tau/16
-        pad('wheelStitch', x+.021*sin(a), -.041+.021*cos(a), .0154, .001, .001, .001, 1, 6)
+    for j in range(24):
+        a = j*tau/24
+        pad('wheelGrip', x+.016*sin(a), -.041+.016*cos(a), .019, .0014, .0014, .0028, .55, 6)
     pad('wheelGrip', x, -.041, .016, .018, .018, .004, 1)
     pad('wheel'+color, x, -.041, .022, .014, .014, .005, 1)
     pad('wheelGrip', x, -.041, .028, .005, .012, .003)
@@ -167,7 +167,23 @@ for s in [-1, 1]:
     tube('hoop', [(s*.36, 1.067, .306, .042), (s*.355, .785, .36, .058)], 20)
     for z in [-.301, -.267]:
         pad('metal', s*.052, .711, z, .006, .004, .006, 1, 8)
+diffuser = parts.pop('diffuser')
 export('driver')
+
+# Keep the aero surfaces separate from the animated wing, suspension and
+# wheels. Each sidepod receives its team-specific atlas at load time.
+parts['diffuser'] = diffuser
+body = [(-2.70, .018, .19, .215), (-2.51, .112, .18, .26), (-1.52, .16, .21, .42),
+        (-.5, .32, .14, .62), (.12, .37, .14, .72), (.76, .34, .17, .73),
+        (1.6, .22, .18, .51), (2.12, .035, .26, .34)]
+for lod, count in enumerate([36, 14, 8]):
+    shape = body if lod == 0 else [body[0], body[2], body[3], (.41, .36, .17, .91), body[6], body[7]]
+    loft('shell'+str(lod), [(0, (a+b)/2, z, w, (b-a)/2) for z, w, a, b in shape], .81, count)
+    if lod < 2:
+        loft('pod'+str(lod), [(0, .325, -.52, .07, .125), (.028, .40, -.35, .28, .22),
+                              (.022, .43, .02, .31, .25), (-.013, .35, .87, .265, .17),
+                              (-.052, .245, 1.56, .102, .049)], .72, count)
+export('rival')
 
 # Foliage volumes. Unit height, rooted just below the terrain.
 for i in range(3):

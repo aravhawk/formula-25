@@ -15,7 +15,7 @@ export async function garageKit(){
     const parts:Record<string,T.BufferGeometry>={};
     scene.traverse(o=>{
       if(o instanceof T.Mesh){
-        parts[o.name]=o.geometry;
+        o.geometry.name=o.name;parts[o.name]=o.geometry;
         o.material.dispose();
       }
     });
@@ -27,10 +27,10 @@ export async function garageKit(){
     return tex;
   };
   try{
-    const [driver,circuit,twill,resin,rotor]=await Promise.all([
-      model('driver'),model('circuit'),map('twill'),map('resin'),map('rotor')
+    const [driver,rival,circuit,twill,resin,rotor]=await Promise.all([
+      model('driver'),model('rival'),model('circuit'),map('twill'),map('resin'),map('rotor')
     ]);
-    return {driver,circuit,twill,resin,rotor};
+    return {driver,rival,circuit,twill,resin,rotor};
   }finally{draco.dispose();}
 }
 export type GarageKit=Awaited<ReturnType<typeof garageKit>>;

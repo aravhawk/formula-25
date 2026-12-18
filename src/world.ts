@@ -157,7 +157,7 @@ export class World{
     this.ultra=ultra;this.game=game;this.renderer=renderer;this.media=media;root.replaceChildren(renderer.domElement);
     this.scene=new T.Scene();this.camera=new T.PerspectiveCamera(69,1,.09,3400);
     this.camera.layers.enable(1);this.camera.layers.enable(2);
-    this.mirrors=new RearView(ultra);this.mirrors.camera.layers.enable(1);
+    this.mirrors=new RearView(ultra,renderer.extensions.has('EXT_color_buffer_float'));this.mirrors.camera.layers.enable(1);
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.06;
     renderer.shadowMap.enabled=!software&&game.track.event.light!=='night';
     renderer.shadowMap.type=T.PCFSoftShadowMap;
@@ -190,7 +190,7 @@ export class World{
     const shadowGeo=new T.PlaneGeometry(4,8).rotateX(-Math.PI/2);
     const parts=game.ai.length?carParts(software,media.cpu):null;
     const build=(c:RaceCar)=>{
-      const m=opponent(c,software,parts!,media.kit.driver.diffuser),shadow=new T.Mesh(shadowGeo,shadowMat);
+      const m=opponent(c,software,parts!,media.kit.rival),shadow=new T.Mesh(shadowGeo,shadowMat);
       shadow.position.y=.029;shadow.layers.set(1);m.userData.shadow=shadow;
       this.scene.add(m,shadow);return m;
     };

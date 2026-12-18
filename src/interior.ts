@@ -38,6 +38,29 @@ export function wheelAngle(d:PlayerCar){
   return 1.92*(d.directWheel?clamp(steer/.40,-1,1):Math.tanh(steer*9.2/1.92));
 }
 
+// Scale the engraved legends independently of the rapidly changing OLED.
+function legends(){
+  const plate=document.createElement('canvas');plate.width=1000;plate.height=740;
+  const c=plate.getContext('2d')!;
+  c.textAlign='center';c.textBaseline='middle';c.font='bold 21px monospace';
+  for(const [i,key] of ['STRAT','ENGINE','MULTI'].entries()){
+    const x=500+(i-1)*290;
+    for(let step=0;step<16;step++){
+      const angle=(step/15-.5)*Math.PI*1.57;
+      c.fillStyle=step%4?'#acb4c0':'#ffffff';
+      c.fillText(String(step+1),x+101*Math.sin(angle),575-104*Math.cos(angle));
+    }
+    c.fillStyle='#e9edf4';c.fillText(key,x,678);
+  }
+  for(const [i,key] of ['N','PIT','RAD','DRS','OT','BB'].entries()){
+    const j=i%3;
+    c.fillStyle='#f7f8fa';c.fillText(key,500+(i<3?-1:1)*(390+j*30),201+j*115);
+  }
+  const map=new T.CanvasTexture(plate);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+  const mesh=new T.Mesh(new T.PlaneGeometry(.2,.148),new T.MeshBasicMaterial({map,transparent:true,depthWrite:false}));
+  mesh.position.z=.0178;return mesh;
+}
+
 export class Interior{
   wheel=new T.Group();
   arms:T.Mesh[]=[];
@@ -76,7 +99,8 @@ export class Interior{
       wheelRed:new T.MeshStandardMaterial({color:0xee2537}),
       wheelBlue:new T.MeshStandardMaterial({color:0x00b7f4})};
     const wheel=this.wheel;
-    wheel.position.set(0,.734,.012);wheel.rotation.x=-.21;chassis.add(wheel);
+    wheel.add(legends());
+    wheel.position.set(0,.742,.002);wheel.rotation.x=-.21;chassis.add(wheel);
     for(const [key,material] of Object.entries(finishes)){
       const mesh=new T.Mesh(kit.driver[key],material);
       mesh.castShadow=mesh.receiveShadow=true;
@@ -93,8 +117,8 @@ export class Interior{
     const canvas=document.createElement('canvas');canvas.width=750;canvas.height=396;
     this.display=new T.CanvasTexture(canvas);this.display.colorSpace=T.SRGBColorSpace;
     this.display.generateMipmaps=false;this.display.minFilter=T.LinearFilter;
-    this.screen=new T.Mesh(new T.PlaneGeometry(.125,.066),new T.MeshBasicMaterial({map:this.display,color:new T.Color(1.44,1.44,1.44)}));
-    this.screen.position.set(0,.019,.018);wheel.add(this.screen);
+    this.screen=new T.Mesh(new T.PlaneGeometry(.125,.063),new T.MeshBasicMaterial({map:this.display,color:new T.Color(1.44,1.44,1.44)}));
+    this.screen.position.set(0,.021,.018);wheel.add(this.screen);
     chassis.traverse(o=>o.layers.set(2));
   }
   update(d:PlayerCar,game:GrandPrix){

@@ -86,7 +86,6 @@ export class Cockpit {
   declare pixels:number;
   declare angle:number;
   declare brightness?:number;
-  declare soft?:boolean;
   declare gpu?:Interior|null;
   declare previous:WheelReadings|null;
   static async create(){
@@ -126,6 +125,7 @@ export class Cockpit {
     const gpu=world.backend==='WebGL 2'?world.interior:null;
     if(gpu!==this.gpu){
       this.root.classList.toggle('lit',!!gpu);
+      this.hub.style.transformOrigin=gpu?'50% 26.11%':'';
       this.gpu=gpu;this.angle=Infinity;
     }
     const angle=wheelAngle(d);

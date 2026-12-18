@@ -1,3 +1,4 @@
+import type {GarageKit} from './garage-kit.ts';
 import type {PlayerCar,RaceCar} from './field.ts';
 import type {Circuit,Point3,RoadSample} from './circuit.ts';
 import type {Drive} from './physics.ts';
@@ -210,21 +211,34 @@ type RivalModel=T.LOD & {userData:{
   shadow:T.Mesh;
   update:(car:RaceCar,lit:boolean,track:Circuit,frame:RoadSample)=>T.Mesh;
 }};
+// Reflect the mould and its winding together so both clearcoats face out.
+function pod(source:T.BufferGeometry,side:number){
+  const g=source.clone().scale(side,1,1).translate(side*.44,0,0);
+  const order=g.index!;
+  if(side<0)for(let i=0;i<order.count;i+=3){
+    const a=order.getX(i);order.setX(i,order.getX(i+1));order.setX(i+1,a);
+  }
+  return g;
+}
 function profile(driver:RaceCar,body:string,mat:null):T.BufferGeometry;
-function profile(driver:RaceCar,body:string,mat:T.Material,detailed:boolean):{middle:T.Mesh;low:T.Mesh};
-function profile(driver:RaceCar,body:string,mat:T.Material|null,detailed=false):T.BufferGeometry|{middle:T.Mesh;low:T.Mesh}{
+function profile(driver:RaceCar,body:string,mat:T.Material,detailed:boolean,rival:GarageKit['rival']):{middle:T.Mesh;low:T.Mesh};
+function profile(driver:RaceCar,body:string,mat:T.Material|null,detailed=false,rival?:GarageKit['rival']):T.BufferGeometry|{middle:T.Mesh;low:T.Mesh}{
   const {geo,part,box}=panels(detailed);
-  part(hull([[-2.65,.06,.16,.23],[-.61,.25,.17,.58],[.41,.36,.17,.91],[1.90,.12,.18,.38]]),body);
+  part(rival?rival.shell2.clone():hull([[-2.65,.06,.16,.23],[-.61,.25,.17,.58],[.41,.36,.17,.91],[1.90,.12,.18,.38]]),body);
   box(1.45,.25,1.85,0,.31,.5,body);
   for(const side of [-1,1])for(const z of [-1.8,1.77])
     part(new T.CylinderGeometry(.355,.355,.36,10).rotateZ(Math.PI/2).translate(side*.83,.355,z),'#24262a');
   box(1.93,.085,.42,0,.18,-2.44,carbon);box(1.21,.19,.35,0,.89,2.17,body);
   box(.13,.52,.12,0,.55,2,carbon);
   const low=mat?new T.Mesh(mergeGeometries(geo),mat):null;
+  if(rival){
+    geo.shift()!.dispose();
+    part(rival.shell1.clone(),body);
+  }
   // At midfield distances retain the sidepods, helmet, halo and wing silhouette.
   // A tyre's individual vent holes and the diffuser vanes are subpixel here.
   for(const side of [-1,1]){
-    part(hull([[-.48,.16,.18,.48],[-.17,.29,.17,.64],[.38,.27,.17,.62],[1.45,.09,.20,.32]]).translate(side*.46,0,0),'#ffffff','livery');
+    part(rival?pod(rival.pod1,side):hull([[-.48,.16,.18,.48],[-.17,.29,.17,.64],[.38,.27,.17,.62],[1.45,.09,.20,.32]]).translate(side*.46,0,0),'#ffffff','livery');
     part(rod([side*.31,.65,.33],[side*.29,.92,.14],.035),carbon);
     part(rod([side*.29,.92,.14],[0,.86,-.59],.038),carbon);
     for(const z of [-1.8,1.77]){
@@ -241,18 +255,18 @@ function profile(driver:RaceCar,body:string,mat:T.Material|null,detailed=false):
 
 export const ghostShell=(driver:RaceCar)=>profile(driver,'#ffffff',null);
 
-export function opponent(driver:RaceCar,software:boolean,parts:CarParts,diffuser?:T.BufferGeometry){
+export function opponent(driver:RaceCar,software:boolean,parts:CarParts,rival:GarageKit['rival']){
   const detailed=!software,{geo,part,box}=panels(detailed);
   const paintwork:Partial<Record<Team,string>>={alpine:'#235cbb',red_bull:'#192a48',mercedes:'#536068',williams:'#1753ac',
     haas:'#e5e7ea',mclaren:'#ff7915'};
   const body=paintwork[driver.team]||colors[driver.team]||'#919399';
-  part(hull([[-2.70,.018,.19,.215],[-2.51,.112,.18,.26],[-1.52,.16,.21,.42],[-.5,.32,.14,.62],[.12,.37,.14,.72],[.76,.34,.17,.73],[1.6,.22,.18,.51],[2.12,.035,.26,.34]]),body);
+  part(rival.shell0.clone(),body);
   const stripe={mclaren:'#151b20',ferrari:'#fff5d9',red_bull:'#f5ac21',mercedes:'#66d7c3',williams:'#172b56',rb:'#edecdf',haas:'#e44542',aston_martin:'#d4da58',alpine:'#ec8cbd',sauber:'#202529'}[driver.team]||'#e3eaec';
   box(1.55,.046,3,0,.125,.43,carbon);
   part(hull([[1.18,.211,.14,.48],[1.57,.179,.14,.47],[2.11,.133,.18,.4]]),carbon);
   part(hull([[-2.53,.028,.214,.266],[-1.60,.052,.343,.436],[-.58,.07,.55,.627]]),stripe);
   for(const s of [-1,1]){
-    part(hull([[-.52,.07,.2,.45],[-.35,.28,.18,.62],[.02,.31,.17,.68],[.87,.27,.18,.52],[1.56,.10,.2,.29]]).translate(s*.44,0,0),'#ffffff','livery');
+    part(pod(rival.pod0,s),'#ffffff','livery');
     box(.4,.15,.075,s*.45,.48,-.37,carbon);
     part(hull([[-.30,.13,.54,.61],[.10,.19,.58,.68],[.70,.12,.50,.56],[1.25,.045,.38,.43]]).translate(s*.53,.009,0),driver.team==='red_bull'?body:stripe);
     box(.07,.09,.14,s*.48,.64,-.36,body);
@@ -333,7 +347,7 @@ export function opponent(driver:RaceCar,software:boolean,parts:CarParts,diffuser
   }
   box(.062,.052,.125,0,1.052,.50,carbon);
   box(.398,.046,.074,0,1.085,.50,driver.slot%2?'#f4d64a':carbon);
-  if(diffuser&&detailed)part(diffuser.clone(),carbon);
+  if(detailed)part(rival.diffuser.clone(),carbon);
   const map=paintAtlas(driver,body,stripe);
   const mat=detailed?bodyFinish(map):new T.MeshPhongMaterial({map,vertexColors:true,shininess:30,specular:0x393939,side:T.DoubleSide});
   const merged=mergeGeometries(geo);geo.forEach(g=>g.dispose());
@@ -347,7 +361,7 @@ export function opponent(driver:RaceCar,software:boolean,parts:CarParts,diffuser
   rig.add(high);
   const wheels=runningGear(rig,high,driver,parts);
   const lod=new T.LOD() as RivalModel;lod.addLevel(rig,0);
-  const {middle,low}=profile(driver,body,mat,detailed);
+  const {middle,low}=profile(driver,body,mat,detailed,rival);
   middle.castShadow=true;lod.addLevel(middle,software?23:36,.12);lod.addLevel(low,software?65:105,.12);
   lod.userData.update=(car:RaceCar,lit:boolean,track:Circuit,frame:RoadSample)=>{
     rivalRide(track,car,frame,ride);
