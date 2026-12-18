@@ -43,7 +43,7 @@ export class DriverView {
     this.longitudinal+=(longitudinal-this.longitudinal)*blend;
     const aim=this.motion?clamp(drive.yawRate*.13,-.08,.08):0;
     this.lookIn+=(aim-this.lookIn)*blend;
-    const forward=-.42-this.longitudinal*.023,side=-this.lateral*.026;
+    const forward=-.42-this.longitudinal*.014,side=-this.lateral*.018;
     const heading=road.yaw+drive.heading,cos=Math.cos(heading),sin=Math.sin(heading);
     const cs=Math.cos(drive.heading),sn=Math.sin(drive.heading);
     const grade=road.grade*cs-road.bank*sn,bank=road.bank*cs+road.grade*sn;

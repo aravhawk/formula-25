@@ -13,6 +13,7 @@ import {clamp,mod} from './data.ts';
 import {ghostPose} from './time-trial.ts';
 import {WetRoad} from './wet-road.ts';
 import {conditions} from './setup.ts';
+import {Reflections} from './reflections.ts';
 import {Optics} from './optics.ts';
 import {Plumes,rainField} from './atmosphere.ts';
 import {PitCrew} from './pit-crew.ts';
@@ -115,6 +116,7 @@ export class World{
   declare mirrors?:RearView;
   declare wetRoad?:WetRoad;
   declare optics?:Optics;
+  declare probe?:Reflections;
   interior:Interior;
   declare crew?:PitCrew;
   declare rain?:ReturnType<typeof rainField>;
@@ -167,7 +169,7 @@ export class World{
     this.updateCourse=scenery(this.scene,game.track,media,software,game.solids,ultra,capacity,this.wetRoad,!!game.drying);
     this.updateCourse.sun?.shadow.mapSize.setScalar(tier.shadow);
     if(!software&&renderer.extensions.has('EXT_color_buffer_float'))
-      this.optics=new Optics(renderer,game.event,this.updateCourse.direction);
+      this.optics=new Optics(renderer,game.event,this.updateCourse.direction,tier.samples);
     if(capacity)this.rain=rainField(this.scene,capacity,software,this.optics);
     this.plumes=new Plumes(this.scene,software,this.wetRoad?.field);
     this.marks=new TyreMarks(this.scene);
@@ -193,6 +195,10 @@ export class World{
       this.scene.add(m,shadow);return m;
     };
     this.cars=game.ai.map(build);
+    if(tier.probe&&this.optics){
+      this.probe=new Reflections(tier.probe);this.probe.bind(this.axle.group);
+      for(const car of this.cars)this.probe.bind(car);
+    }
     if(capacity&&this.cars.length){
       this.rainLights=rainLights(this.cars.length);
       this.scene.add(this.rainLights);
@@ -320,12 +326,13 @@ export class World{
         this.line.instanceColor!.needsUpdate=true;
       }
     }
+    this.probe?.capture(this.renderer,this.scene,ax,cut);
     if(phase===0||cut||eye.checking&&!this.checking)this.mirrors?.capture(this.renderer,this.scene,d,f,ax,this.line);
     if(this.wetRoad&&water&&(cut||phase===Math.floor(period/2))){
       this.wetRoad.capture(this.renderer,this.scene,cam,f,d.offset);
     }
     this.replaying=!!this.game.replaying;this.checking=eye.checking;
-    if(this.optics)this.optics.draw(this.renderer,this.scene,cam,eye,d,shelter(track,d.distance),water?dryLine:1);
+    if(this.optics)this.optics.draw(this.renderer,this.scene,cam,eye,d,shelter(track,d.distance),water?dryLine:1,cut||dt>.12);
     else this.renderer.render(this.scene,cam);
     this.mirrors?.draw(this.renderer,eye,cam.aspect);
     if(track.event.light==='night')return .53+.22*Math.cos(d.distance*Math.PI/this.updateCourse.spacing!)**2;
@@ -335,7 +342,8 @@ export class World{
   dispose(){
     this.updateCourse.dispose?.();
     this.media.kit.twill.dispose();this.media.kit.resin.dispose();
-    this.optics?.dispose();
+    this.probe?.dispose();this.optics?.dispose();
+    this.updateCourse.sun?.shadow.dispose();
     this.mirrors?.dispose();
     this.wetRoad?.dispose();
     const kept=new Set(this.media.all);

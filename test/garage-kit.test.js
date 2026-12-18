@@ -44,3 +44,23 @@ test('Gloves and controls follow the same bounded steering angle with stick or w
     assert(angle(.9)<=1.92);
   }
 });
+
+import {Temporal} from '../src/temporal.ts';
+import {PerspectiveCamera,WebGLRenderTarget} from 'three';
+
+test('Temporal history swaps buffers, restores projection and drops samples after a cut or resize',()=>{
+  const resolve=new Temporal(''),camera=new PerspectiveCamera(59,16/9,.09,3400);
+  const original=camera.projectionMatrix.clone(),frame=new WebGLRenderTarget(16,9);
+  resolve.resize(16,9);
+  for(const reset of [true,false,false,true]){
+    resolve.begin(camera,reset);
+    assert(!camera.projectionMatrix.equals(original));
+    const target=resolve.accumulate(camera,frame);
+    assert(camera.projectionMatrix.equals(original));
+    assert.notEqual(resolve.uniforms.previous.value,target.texture);
+    assert.equal(resolve.uniforms.trust.value,reset?0:1);
+  }
+  resolve.resize(32,18);
+  assert.equal(resolve.samples,0);
+  resolve.dispose();frame.dispose();
+});

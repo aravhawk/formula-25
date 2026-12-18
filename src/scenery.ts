@@ -2,7 +2,7 @@ import type {DriverView} from './driver-view.ts';
 import type {WorldMedia} from './world.ts';
 import type {SceneSolids} from './solids.ts';
 import type {WetRoad} from './wet-road.ts';
-import {clearingSky} from './clearing-sky.ts';
+import {clearingSky,panorama} from './clearing-sky.ts';
 import {floodlights} from './floodlights.ts';
 import {palms,canopies,sakhirTower} from './gulf.ts';
 import {surfaceY,type Circuit,type Point3,type RoadSample} from './circuit.ts';
@@ -82,7 +82,7 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   }
   const sky=skyMap(water);
   const forest=e.land==='forest'||e.land==='island';
-  const azimuth=({7:-1.22,16:1.09} as Record<number,number>)[e.round]??-1;
+  const azimuth=({7:-1.22,13:2.64,16:1.09} as Record<number,number>)[e.round]??-1;
   const sunlight=new T.Vector3(57*Math.sin(azimuth),dusk?12:forest?21:36,-57*Math.cos(azimuth));
   scene.background=sky;
   // Keep the panorama's bright bank of clouds on the sunward side.
@@ -109,6 +109,28 @@ export function scenery(scene:T.Scene,track:Circuit,media:WorldMedia,software:bo
   const roadMat=software?new T.MeshPhongMaterial({...roadOptions,shininess:water?70:6,specular:water?0x444950:0x080909}):
     new T.MeshStandardMaterial({...roadOptions,bumpMap:media.asphalt,bumpScale:water?.021:.012,roughness:water?.48:.86,envMapIntensity:water?.55:.09});
   wetRoad?.bind(roadMat);
+  if(roadMat instanceof T.MeshStandardMaterial){
+    const wet=roadMat.onBeforeCompile.bind(roadMat);
+    roadMat.customProgramCacheKey=()=>wetRoad?'aggregate-wet':'aggregate-dry';
+    roadMat.onBeforeCompile=(shader,renderer)=>{
+      wet(shader,renderer);
+      shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+        #include <roughnessmap_fragment>
+        vec2 fine=vMapUv*vec2(7.41,6.83),coarse=vMapUv*vec2(.38,.19);
+        float gravel=texture2D(map,fine).g;
+        float patching=texture2D(map,coarse).g;
+        float pressed=smoothstep(.49,.82,vColor.g);
+        diffuseColor.rgb*=clamp(.74+gravel*1.54+patching*.92,.68,1.4);
+      `).replace('#include <normal_fragment_maps>',`
+        #include <normal_fragment_maps>
+        roughnessFactor=clamp(roughnessFactor+.18*(pressed-.63)+.21*(gravel-patching),.16,.96);
+        float textureHeight=.4*gravel+.12*patching;
+        normal=perturbNormalArb(-vViewPosition,normal,
+          vec2(dFdx(textureHeight),dFdy(textureHeight))*roughnessFactor,faceDirection);
+      `);
+    };
+  }
+  if(!night&&!changing)panorama(scene,sky,sky,sunlight,water);
   const weather=changing?clearingSky(scene,sky,night?sky:skyMap(0),sun,hemisphere,roadMat,{water,night,dusk,forest,software}):null;
   const terrainMat=new T.MeshLambertMaterial({map:urban?media.asphalt:sand?media.concrete:media.grass,vertexColors:true,side:T.DoubleSide});
   const road=new Surface(course,roadMat,240),trim=new Surface(course,edging,220),runoff=new Surface(course,terrainMat,240);

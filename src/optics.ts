@@ -1,3 +1,4 @@
+import {Temporal} from './temporal.ts';
 import type {DriverView} from './driver-view.ts';
 import type {Drive} from './physics.ts';
 import * as T from 'three';
@@ -85,8 +86,8 @@ const exposure=`
       float openSky=step(.999995,depth);
       float disk=1.-smoothstep(.005,.0075,radius);
       float air=1.-exp(-z*.047);
-      float haze=exp(-2.1*radius)*(.18+.53*air);
-      float glare=exp(-6.6*radius)*1.22+exp(-21.*radius)*2.8;
+      float haze=exp(-2.8*radius)*(.059+.42*air);
+      float glare=exp(-6.6*radius)*1.09+exp(-21.*radius)*2.8;
       colour+=tint*(scatter.a*(haze+glare*.32)+
                     direct*openSky*(disk*15.+glare));
     }
@@ -104,6 +105,7 @@ type ExposureUniforms=Record<'frame'|'source'|'light',T.IUniform<T.Texture>>
   & {depthMap:T.IUniform<T.DepthTexture|null>;tint:T.IUniform<T.Color>};
 
 export class Optics{
+  temporal=new Temporal(vertexShader);
   frame:T.WebGLRenderTarget;
   source:T.WebGLRenderTarget;
   light:T.WebGLRenderTarget;
@@ -116,8 +118,8 @@ export class Optics{
   passes:T.ShaderMaterial[];
   quad:T.Mesh<T.BufferGeometry,T.ShaderMaterial>;
   declare visor?:T.Points<T.BufferGeometry,T.ShaderMaterial>;
-  constructor(renderer:T.WebGLRenderer,event:RaceEvent,direction:T.Vector3){
-    const samples=Math.min(4,renderer.capabilities.maxSamples);
+  constructor(renderer:T.WebGLRenderer,event:RaceEvent,direction:T.Vector3,msaa:number){
+    const samples=Math.min(msaa,renderer.capabilities.maxSamples);
     this.frame=new T.WebGLRenderTarget(8,8,{type:T.HalfFloatType,samples,depthTexture:new T.DepthTexture(8,8)});
     this.source=new T.WebGLRenderTarget(2,2,{type:T.HalfFloatType,depthBuffer:false});
     this.light=this.source.clone();
@@ -140,13 +142,18 @@ export class Optics{
     this.quad=new T.Mesh(triangle,this.passes[0]);this.quad.frustumCulled=false;this.screen.add(this.quad);
   }
   resize(w:number,h:number){
-    this.frame.setSize(w,h);
+    this.temporal.resize(w,h);this.frame.setSize(w,h);
     this.source.setSize(Math.ceil(w/4),Math.ceil(h/4));
     this.light.setSize(this.source.width,this.source.height);
     this.uniforms.pixel.value.set(1/w,1/h);
   }
-  draw(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,eye:DriverView,drive:Drive,shelter:number,clear:number){
+  draw(renderer:T.WebGLRenderer,scene:T.Scene,camera:T.PerspectiveCamera,eye:DriverView,drive:Drive,shelter:number,clear:number,cut:boolean){
+    this.temporal.begin(camera,cut);
     renderer.setRenderTarget(this.frame);renderer.render(scene,camera);
+    this.camera.layers.set(0);this.quad.material=this.temporal.material;
+    const result=this.temporal.accumulate(camera,this.frame);
+    renderer.setRenderTarget(result);renderer.render(this.screen,this.camera);
+    this.uniforms.frame.value=result.texture;
     const u=this.uniforms,dir=this.ray.copy(this.sunlight).transformDirection(camera.matrixWorldInverse);
     const f=camera.projectionMatrix.elements,uv=u.sun.value;
     u.extent.value.set(2/f[0],2/f[5]);
@@ -169,7 +176,7 @@ export class Optics{
   }
   dispose(){
     if(this.visor){this.visor.geometry.dispose();this.visor.material.dispose();}
-    this.frame.dispose();this.light.dispose();this.source.dispose();
+    this.temporal.dispose();this.frame.dispose();this.light.dispose();this.source.dispose();
     this.quad.geometry.dispose();this.passes.forEach(pass=>pass.dispose());
   }
 }
