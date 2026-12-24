@@ -1,6 +1,6 @@
 # Contributing to Formula 25
 
-Use Node.js 24 LTS. Run `pnpm install --frozen-lockfile` and `pnpm run dev` from the repository root. Run `pnpm run typecheck`, `pnpm test` and `pnpm run build` before opening a pull request. The build is self-contained. Python is only needed to regenerate season data.
+Use Node.js 26 LTS. Run `pnpm install --frozen-lockfile` and `pnpm run dev` from the repository root. Run `pnpm run typecheck`, `pnpm test` and `pnpm run build` before opening a pull request. The build is self-contained. Python is only needed to regenerate season data.
 
 The game and Vite config use strict TypeScript. Use explicit `.ts` extensions for local imports and `import type` for types. Node runs the tests and race simulations directly against the same sources as Vite, so keep TypeScript syntax erasable. Run `pnpm run simulate --laps 3 --weather clearing 8` for a short race at Monaco.
 

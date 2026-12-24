@@ -29,7 +29,7 @@
     "url": "git+https://github.com/aravhawk/formula-25.git"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=26"
   },
   "packageManager": "pnpm@11.29.0"
 }
