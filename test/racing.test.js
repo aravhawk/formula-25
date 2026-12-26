@@ -68,6 +68,16 @@ test('Championship awards points across rounds and breaks ties by countback',asy
  const rows=championshipTable([race([25,18],[1,2]),race([8,15],[6,3])]);
  assert.equal(rows[0].id,'YOU');assert.equal(rows[0].points,33);
 });
+test('The China sprint still scores after the team swap in Japan without reverting the standings',async()=>{
+ const {championshipTable}=await import('../src/championship.ts');
+ const result=(round,sprint=false)=>({round,sprint,rows:events[round-1].grid.map((d,i)=>({...d,position:i+1,points:sprint?1:2}))});
+ const rows=championshipTable([result(2),result(3),result(2,true)]);
+ for(const id of ['LAW','TSU']){
+   const driver=rows.find(d=>d.id===id);
+   assert.equal(driver.team,events[2].grid.find(d=>d.id===id).team);
+   assert.equal(driver.points,5);
+ }
+});
 test('Six sprint weekends use real 20-car grids, sprint points and free tyre choice',()=>{
  const sprints=json('sprints');assert.equal(Object.keys(sprints).length,6);
  for(const [rnd,s] of Object.entries(sprints)){

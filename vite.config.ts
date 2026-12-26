@@ -21,7 +21,8 @@ self.addEventListener('fetch',event=>{
     }
     try{
       const response=await fetch(event.request);
-      if(response.ok&&!asset)cache.put(event.request,response.clone());
+      // Only a completed install can replace the garage and its matching bundles.
+      if(response.ok&&!asset&&url.pathname!==base&&event.request.mode!=='navigate')cache.put(event.request,response.clone());
       return response;
     }catch(error){
       const hit=await cache.match(event.request,{ignoreSearch:true,ignoreVary:asset})

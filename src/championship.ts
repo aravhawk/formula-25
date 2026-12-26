@@ -13,7 +13,9 @@ export function recordResult(history:RoundResult[],result:RoundResult){
 
 export function championshipTable(rounds:RoundResult[]){
   const entries=new Map<string,Standing>();
-  for(const race of rounds)for(const row of race.rows){
+  // Sprints are stored separately. Apply them in calendar order so the latest team wins.
+  const calendar=[...rounds].sort((a,b)=>a.round-b.round||Number(!!b.sprint)-Number(!!a.sprint));
+  for(const race of calendar)for(const row of race.rows){
     let driver=entries.get(row.id);
     if(!driver){driver={id:row.id,name:row.name,team:row.team,points:0,places:Array<number>(20).fill(0)};entries.set(row.id,driver);}
     driver.points+=row.points;if(!race.sprint)driver.places[row.position-1]++;driver.team=row.team;
