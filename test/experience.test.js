@@ -5,6 +5,7 @@ import {Circuit} from '../src/circuit.ts';
 import {formatTime} from '../src/data.ts';
 import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
 import {passingCars} from '../src/audio.ts';
+import {proximity} from '../src/race-guide.ts';
 import {DriverView,lenses} from '../src/driver-view.ts';
 import {recordCrossing,interval,qualifyingField} from '../src/timing.ts';
 import {surfaceAt} from '../src/surface.ts';
@@ -102,6 +103,24 @@ test('Even in a spin the sightline follows the chassis with no orbit or phase la
       assert(Math.abs(Math.hypot(eye.x-x,eye.z-z)-.42)<1e-8);
     }
   }
+});
+
+test('After a spin the side warning and engine both follow the cockpit across the timing line',()=>{
+  const d={distance:1,offset:0,speed:4,heading:0,bodyYaw:Math.PI};
+  const g={track:melbourne,state:'race',player:d,ai:[{distance:melbourne.length-2,offset:3,speed:40}]};
+  // The rendered pose already includes body yaw, even when sliding backwards.
+  const [left,right]=passingCars(g,{...d,heading:d.heading+d.bodyYaw});
+  assert.deepEqual(proximity(g),[2,0]);
+  assert(left.pan<0);assert.equal(right,null);
+});
+
+test('Reversing toward slower traffic behind raises the closing warning and engine pitch',()=>{
+  const d={distance:20,offset:0,speed:0,heading:0,bodyYaw:0,reverse:true};
+  const g={track:melbourne,state:'race',player:d,ai:[{distance:12,offset:3,speed:3}]};
+  const stationary=passingCars(g,d)[1].pitch;
+  d.speed=4;
+  assert.deepEqual(proximity(g),[0,1]);
+  assert(passingCars(g,d)[1].pitch>stationary);
 });
 
 test('Passing engines pan to the nearby side and rise in pitch on approach',()=>{
