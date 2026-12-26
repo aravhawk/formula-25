@@ -412,7 +412,8 @@ export class GrandPrix{
     this.tactics-=dt;if(this.tactics<=0){this.decide();engineerCall(this);this.tactics=.09;}
     beginStep(this,dt);
     for(const car of this.players){
-      if(car.finishTime!==null||!pitStep(this,car,dt)){
+      // A lapped finisher must complete its pit exit before starting the cool-down lap.
+      if((car.finishTime!==null&&!car.pit)||!pitStep(this,car,dt)){
         if(car===d){
           if(holdingClutch(this,input,dt))continue;
           const assist=Math.max(d.requested?pitBrake(this):0,d.assists.brake&&!d.reverse&&!this.practice?this.brakeAssist():0);

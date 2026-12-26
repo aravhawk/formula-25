@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Circuit} from '../src/circuit.ts';
 import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
-import {boxStation,PIT_ENTRY,pitStep} from '../src/pit-lane.ts';
+import {boxStation,PIT_ENTRY,PIT_EXIT,PIT_LIMIT,pitStep} from '../src/pit-lane.ts';
 import {comparison} from '../src/hud.ts';
 import {timingRows} from '../src/race-timing.ts';
 import {recordCrossing} from '../src/timing.ts';
@@ -37,6 +37,22 @@ test('A teammate braking to the minimum queue gap cannot trap the serviced car i
   assert(queued);
   assert.deepEqual(g.players.map(c=>c.stops),[1,1]);
   assert(!lead.pit&&!mate.pit);
+});
+
+test('A lapped rival taking the flag in the pits stays on the limiter until pit exit',()=>{
+  const g=new GrandPrix(track,event,10),car=g.ai[0],line=9*L;
+  g.state='race';g.raceTime=810;g.chequered=true;
+  g.ai=[car];g.players=[g.player,car];g.order=g.players.slice();
+  Object.assign(g.player,{distance:line+800,completed:9});
+  Object.assign(car,{distance:line-PIT_ENTRY,completed:8,speed:38,offset:4,pitLap:9});
+  for(let i=0;i<30/STEP&&car.distance<line+PIT_EXIT;i++){
+    g.tick(STEP);
+    if(car.finishTime!==null)assert(car.speed<=PIT_LIMIT+.01);
+  }
+  assert.equal(car.stops,1);
+  assert.equal(car.finishTime,car.lapStart);
+  assert(car.distance>=line+PIT_EXIT);
+  assert.equal(car.pit,null);
 });
 
 test('A cool-down lap cannot turn a same-lap HUD interval into a lap deficit',()=>{
