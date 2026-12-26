@@ -55,6 +55,7 @@ const hid=()=>globalThis.navigator?.hid;
 const wanted=(device:HIDDevice)=>FILTERS.some(f=>f.vendorId===device.vendorId&&f.productId===device.productId);
 class DualSense{
   device:HIDDevice|null=null;
+  connection=0;
   transport:Transport='usb';
   seq=0;
   busy=false;
@@ -75,17 +76,21 @@ class DualSense{
   }
   // A progressive wall on both triggers, then a buzz, so the effects can be felt without starting a race.
   async test(){
+    const connection=this.connection;
     const wait=(ms:number)=>new Promise<void>(resolve=>setTimeout(resolve,ms));
     const wall=effects.resistance([1,2,3,4,5,6,7,8,8,8]),buzz=effects.vibration(6,40);
     this.send({},{left:wall,right:wall});await wait(2500);
+    if(connection!==this.connection)return;
     this.send({},{left:buzz,right:buzz});await wait(1500);
-    this.send();
+    if(connection===this.connection)this.send();
   }
   async open(device:HIDDevice){
     if(!device.opened)await device.open();
     const bluetooth=device.collections.some(c=>c.outputReports?.some(r=>r.reportId===BT_REPORT));
     // Over Bluetooth the pad starts in a basic mode and ignores full output reports until it is asked for its calibration data.
     if(bluetooth)await device.receiveFeatureReport(CALIBRATION).catch(()=>{});
+    // A reopened pad may reuse the same HIDDevice while an old write settles.
+    this.connection++;this.queued=null;this.error=null;
     this.device=device;this.transport=bluetooth?'bluetooth':'usb';this.sent=null;this.busy=false;
   }
   // One write at a time. A write that arrives mid-flight waits its turn and replaces any older one, so a stop is never lost.
@@ -96,9 +101,15 @@ class DualSense{
     const key=left.join()+'|'+right.join(),triggers=key!==this.sent||now>=this.refreshAt;
     const report=buildReport({transport:this.transport,seq:this.seq,strong,weak,left,right,triggers});
     this.seq=(this.seq+1)&15;this.busy=true;
-    this.device!.sendReport(report.id,report.data).then(()=>{this.error=null;if(triggers){this.sent=key;this.refreshAt=now+1000;}},error=>{
+    const connection=this.connection;
+    this.device!.sendReport(report.id,report.data).then(()=>{
+      if(connection!==this.connection)return;
+      this.error=null;if(triggers){this.sent=key;this.refreshAt=now+1000;}
+    },error=>{
+      if(connection!==this.connection)return;
       this.sent=null;if(this.error?.message!==error.message)console.warn('DualSense write failed',error);this.error=error;
     }).finally(()=>{
+      if(connection!==this.connection)return;
       this.busy=false;const next=this.queued;this.queued=null;if(next)this.send(...next);
     });
   }

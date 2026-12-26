@@ -86,10 +86,12 @@ export function mixPanel({show,close,track,water,session,back}:MixOptions){
     '<div class="sheet-actions"><button class="primary" id="mixDone" data-first>Done</button>'+
     '<button id="mixPlay" class="secondary"'+(muted||!track?' disabled':'')+'>Preview</button>'+
     '<button id="mixReset" class="secondary">Reset levels</button></div></div>';
-  let playing=false,frame:number,meter:ReturnType<typeof stereoMeter>|null;
+  let playing:symbol|null=null,frame:number|null=null,meter:ReturnType<typeof stereoMeter>|null;
   const stop=()=>{
     if(!playing)return;
-    playing=false;cancelAnimationFrame(frame);meter?.close();meter=null;
+    playing=null;
+    if(frame!==null)cancelAnimationFrame(frame);
+    frame=null;meter?.close();meter=null;
     audio.silence();play.textContent='Preview';
   };
   show(session?'Paused':'Settings','Audio mix',body,()=>{
@@ -115,13 +117,14 @@ export function mixPanel({show,close,track,water,session,back}:MixOptions){
   play.onclick=async()=>{
     if(playing){stop();return;}
     if(!track)return;
-    playing=true;play.textContent='Stop';
+    const previewId=Symbol();
+    playing=previewId;play.textContent='Stop';
     audio.muted=false;await audio.arm();
-    if(!playing)return;
+    if(playing!==previewId)return;
     if(!audio.out||audio.ctx.state!=='running'){
       $('mixLabel').textContent='Audio unavailable';stop();return;
     }
-        const preview=recorded&&session?recording(replay,session.game,clip):soundCheck(track,water);
+    const preview=recorded&&session?recording(replay,session.game,clip):soundCheck(track,water);
     const current=meter=stereoMeter(audio.output,audio.ctx);
     const start=performance.now();
     const tick=(now:number)=>{

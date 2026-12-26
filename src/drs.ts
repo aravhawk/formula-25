@@ -94,7 +94,7 @@ export function updateWing(game:GrandPrix){
   // Latch the estimate only on entry for checkpoints missing a reading.
   if(!zone||game.zoneCaution?.[index])game.drsReady=false;
   else if(game.qualifying)game.drsReady=true;
-  else if(zone!==game.drsZone)game.drsReady=allowed(game,d,index,(game.intervalAhead??Infinity)<=1);
+  else if(zone!==game.drsZone||d.drsGrants?.[index]!=null)game.drsReady=allowed(game,d,index,(game.intervalAhead??Infinity)<=1);
   game.drsZone=zone;
 }
 

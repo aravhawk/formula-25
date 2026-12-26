@@ -178,7 +178,10 @@ export class Drive {
       this.tyres.locked.fill(0);this.tyres.spinning.fill(0);this.tyres.lock=0;this.wheelspin=0;this.angles.fill(0);
       this.boost=false;this.drs=false;this.shiftCut=Math.max(0,this.shiftCut-dt);
       const drive=this.shiftCut>0?0:3.8*this.throttle*(1-this.braking);
-      this.speed=clamp(v+dt*(drive-16*this.braking-this.tyres.rolling-.28+G*(f.grade*Math.cos(this.heading)-f.bank*Math.sin(this.heading))),0,5);
+      const braking=16*this.braking;
+      // The next tyre update reads brake work per wheel, even in reverse.
+      this.fx.fill(-braking/4);
+      this.speed=clamp(v+dt*(drive-braking-this.tyres.rolling-.28+G*(f.grade*Math.cos(this.heading)-f.bank*Math.sin(this.heading))),0,5);
       // Reverse changes the direction of travel, not the steering rack.
       // At walking speed roll about the rear axle without tyre slip.
       this.longitudinalG=(v-this.speed)/(dt*G);this.delta=this.steer*.40;

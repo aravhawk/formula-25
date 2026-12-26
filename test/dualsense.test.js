@@ -90,3 +90,34 @@ test('The test sequence ends with the triggers released, and a failed write is k
   assert.equal(dualsense.error?.message,'blocked');
   dualsense.device=null;dualsense.error=null;
 });
+
+test('A pending write cannot replay queued rumble or release the replacement pad’s write lock',async()=>{
+  const first=Promise.withResolvers(),second=Promise.withResolvers(),sent=[];
+  const pad=sendReport=>({opened:true,collections:[],sendReport});
+  const controller=new dualsense.constructor();
+  await controller.open(pad(()=>first.promise));
+  controller.send({strong:.5});
+  controller.send({strong:1});
+  await controller.open(pad((id,data)=>{sent.push(data[3]);return second.promise;}));
+  controller.send({strong:.25});
+  first.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  controller.send();
+  assert.deepEqual(sent,[64]);
+  second.resolve();
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(sent,[64,0]);
+});
+
+test('A trigger test on the old pad cannot buzz or silence its replacement',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const controller=new dualsense.constructor(),sent=[];
+  await controller.open({opened:true,collections:[],async sendReport(){}});
+  const testing=controller.test();
+  await controller.open({opened:true,collections:[],async sendReport(id,data){sent.push(data[10]);}});
+  t.mock.timers.tick(2500);
+  await new Promise(resolve=>setImmediate(resolve));
+  t.mock.timers.tick(1500);
+  await testing;
+  assert.deepEqual(sent,[]);
+});
