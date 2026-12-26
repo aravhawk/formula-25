@@ -46,6 +46,13 @@ function driver(g){
   };
 }
 
+test('Suzuka keeps the bridge above the lower road at the crossover',()=>{
+  const track=new Circuit(json('03'));
+  const lower=track.at(2520),upper=track.at(4895);
+  assert(Math.hypot(upper.x-lower.x,upper.z-lower.z)<3);
+  assert(upper.y-lower.y>6);
+});
+
 test('Wet flying starts account for the last corner and practice starts from rest',()=>{
   const e=events[12],t=circuit(e),dry=new FlyingLap(t,e),rain=new FlyingLap(t,e,{weather:'rain',manualStart:true});
   assert.equal(dry.player.speed,dry.pace(0));

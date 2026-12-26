@@ -63,17 +63,20 @@ function evenLoop(points:Point3[],length:number){
     const i=Math.min(n-1,Math.floor(index));
     return length*(lap+(along[i]+(along[i+1]-along[i])*(index-i))/along[n]);
   };
-  return {points:out,sample,station};
+  return {points:out,sample,station,spacing:along[n]/n};
 }
 
 // Where the lap crosses itself the survey gives the upper road the height of the cutting below it.
 // Carry the higher road straight across as a bridge deck.
-function spanCrossings(points:Point3[],step:number){
+function spanCrossings(points:Point3[],step:number,spacing:number){
   const n=points.length,apart=Math.ceil(120/step),reach=Math.ceil(64/step);
-  for(let i=0;i<n;i++)for(let j=i+apart;j<n;j++){
-    if(n-j+i<apart)continue;
+  for(let i=0;i<n;i++)for(let j=i+apart,skip=1;j<n&&n-j+i>=apart;j+=skip){
     const a=points[i],b=points[(i+1)%n],c=points[j],e=points[(j+1)%n];
-    if(Math.abs(a[0]-c[0])>2*step||Math.abs(a[2]-c[2])>2*step)continue;
+    // Each sample can close the horizontal gap by at most one measured
+    // arc length. Skip only stations that cannot reach the search box.
+    const gap=Math.max(Math.abs(a[0]-c[0]),Math.abs(a[2]-c[2]))-2*step;
+    skip=Math.max(1,Math.floor(gap/spacing));
+    if(gap>0)continue;
     const rx=b[0]-a[0],rz=b[2]-a[2],sx=e[0]-c[0],sz=e[2]-c[2],den=rx*sz-rz*sx;
     if(Math.abs(den)<1e-9)continue;
     const t=((c[0]-a[0])*sz-(c[2]-a[2])*sx)/den,u=((c[0]-a[0])*rz-(c[2]-a[2])*rx)/den;
@@ -120,7 +123,7 @@ export class Circuit {
     const loop=evenLoop(data.points,data.length);
     this.line=smoothLine(loop.sample(data.line));this.telemetrySpeed=loop.sample(data.speed);this.terrain=data.terrain;
     this.referenceMs=data.elapsedMs?[...loop.sample(data.elapsedMs),data.elapsedMs.at(-1)!]:null;
-    this.points=spanCrossings(loop.points,data.step); this.step=data.step; this.length=data.length;
+    this.points=spanCrossings(loop.points,data.step,loop.spacing); this.step=data.step; this.length=data.length;
     const count=this.points.length;
     this.frames=this.points.map((_,i)=>{
       const prev=this.points[wrap(i-1,count)],next=this.points[wrap(i+1,count)];
