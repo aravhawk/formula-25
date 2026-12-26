@@ -48,6 +48,17 @@ test('The pad in use is found on any slot and changes only when another is press
   assert.equal(activePad([null,pad({index:1,down:{7:1}}),null,other]).pad.index,1);
   assert.equal(activePad([null,null,null,other]).pad,other);
 });
+test('Light steering and pedal inputs take over from an idle pad, but drift does not',()=>{
+  const idle=pad({index:0}),drift=pad({index:1,axes:[.07,0],down:{7:.03}});
+  activePad([idle]);
+  assert.equal(activePad([idle,drift]).pad,idle);
+  for(const input of [{axes:[-.2,0]},{down:{6:.15}},{down:{7:.3}}]){
+    activePad([idle]);
+    const driver=pad({index:1,...input});
+    assert.equal(activePad([idle,driver]).pad,driver);
+    assert.equal(activePad([pad({index:0,axes:[.2,0]}),driver]).pad,driver);
+  }
+});
 test('Stick drift is ignored and full deflection reaches full lock',()=>{
   assert.equal(stick(.07),0);assert.equal(stick(-.05),0);assert.equal(stick(1),1);assert.equal(stick(-1),-1);
   assert(stick(.1)>0&&stick(.1)<.05);assert(Math.abs(stick(-.5)+.4667)<.001);
