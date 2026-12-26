@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Circuit} from '../src/circuit.ts';
 import {GrandPrix,setupCircuit} from '../src/racing.ts';
 import {World} from '../src/world.ts';
+import {dualsense} from '../src/dualsense.ts';
 
 // A controllable animation queue and delayed renderer keep the lifecycle
 // tests independent of display cadence and GPU availability.
@@ -97,6 +98,34 @@ test('A race loading into a hidden tab stays paused until the driver resumes',t=
   document.hidden=true;document.dispatchEvent(new Event('visibilitychange'));
   assert(s.paused);
   assert.equal(frames.size,0);
+});
+
+test('Input handoffs and graphics recovery release DualSense triggers between feedback updates',async t=>{
+  const reports=[];
+  await dualsense.open({opened:true,collections:[],async sendReport(id,data){reports.push(data[10]);}});
+  t.mock.getter(dualsense,'supported',()=>true);
+  const pad=(id,index)=>({id,index,mapping:'standard',axes:[0,0],buttons:Array(17).fill({value:0})});
+  const sony=pad('DualSense',0),xbox=pad('Xbox',1);
+  navigator.getGamepads=()=>[sony,xbox];
+  t.after(()=>{delete navigator.getGamepads;dualsense.device=null;});
+  const s=setup(t);
+  s.world.render=()=>{};s.cockpit.draw=()=>{};
+  s.hudAfter=Infinity;s.lastLights=s.game.lights;s.lastClutch=s.game.player.clutchHeld;
+  s.resume();
+  sony.axes[0]=.3;s.frame(100);
+  sony.axes[0]=0;window.dispatchEvent(Object.assign(new Event('keydown'),{code:'KeyW'}));
+  s.frame(110);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(reports,[0x21,0x05]);
+  sony.axes[0]=.3;s.frame(140);
+  sony.axes[0]=0;xbox.axes[0]=.3;s.frame(150);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(reports,[0x21,0x05,0x21,0x05]);
+  xbox.axes[0]=0;sony.axes[0]=.3;s.frame(180);
+  const recovery=recover(t,s);
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.deepEqual(reports.slice(4),[0x21,0x05]);
+  await recovery.finish();
 });
 
 test('Keyboard activation shifts once and a pointer click does not shift twice',t=>{

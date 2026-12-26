@@ -243,7 +243,6 @@ export class Session{
       for(const action of ['boost','drs','mirrors'] as const)if(wheel.buttons[action])held.add(action);
     }
     const pad=activePad(pads),v=(i:number)=>pad?.buttons[i]||0,pedal=(i:number)=>v(i)<.04?0:v(i);
-    this.pad=pad?.pad;
     if(pad){const pressed=pad.buttons.map(value=>value>.5);
       // Buttons still held from the pause menu are not new presses.
       const hit=(i:number)=>pressed[i]&&this.lastButtons&&!this.lastButtons[i];
@@ -256,6 +255,10 @@ export class Session{
       // Light steering or a feathered pedal drives the car, so it counts as using the pad.
       if(pad.busy||stick(pad.x)||pedal(6)||pedal(7))noteDevice('pad',pad.family);
       this.lastButtons=pressed;}
+    // WebHID trigger effects persist until the old pad receives an explicit stop.
+    const nextPad=input.device==='pad'?pad?.pad:undefined;
+    if(this.pad&&this.pad.index!==nextPad?.index)rumble(this.pad);
+    this.pad=nextPad;
     const other=Number(held.has('right'))-Number(held.has('left'))+stick(pad?.x||0)+this.touches.steer;
     const usingWheel=!!wheel&&!other,steer=usingWheel?wheel.steer:other;
     const drs=held.has('drs')||v(1)>.5,launch=launchPending(this.game);
@@ -275,7 +278,7 @@ export class Session{
   }
   async restoreGraphics(){
     if(this.recovering)return;
-    this.recovering=true;audio.silence();this.keys.clear();this.touches.clear();
+    this.recovering=true;audio.silence();rumble(this.pad);this.keys.clear();this.touches.clear();
     // A lost context gets one fresh WebGL 2 scene. A second loss settles on the 2D canvas.
     const lite=this.restored;this.restored=true;
     try{this.world.dispose();}catch(error){console.warn('Context cleanup',error instanceof Error?error.message:error);}
