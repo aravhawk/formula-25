@@ -115,6 +115,7 @@ export class Session{
       if(event.target===$('mirrorButton')&&(key==='Enter'||key==='Space')){
         event.preventDefault();this.keys.add('KeyC');return;
       }
+      if(key==='Space'&&event.target instanceof HTMLButtonElement)return;
       if(keyFor[key]){event.preventDefault();this.keys.add(key);}
       if(event.repeat)return;
       if(key==='Escape'||key==='KeyP'){event.preventDefault();this.pause();}
@@ -144,6 +145,7 @@ export class Session{
     on($('wheelPage'),'click',event=>{if(event.detail)event.currentTarget.blur();this.cockpit.nextPage();});
     for(const b of document.querySelectorAll<HTMLElement>('[data-shift]')){
       on(b,'pointerdown',e=>{e.preventDefault();this.game.player.shift(Number(b.dataset.shift));});
+      on(b,'click',e=>{if(!e.detail)this.game.player.shift(Number(b.dataset.shift));});
     }
     $('startLights').replaceChildren(...Array.from({length:5},()=>document.createElement('i')));
     $('hudVenue').textContent=game.event.city.toUpperCase();this.help=null;$('keys').classList.add('show');$('race').hidden=false;$('garage').hidden=true;
@@ -219,6 +221,7 @@ export class Session{
     this.phase='briefing';this.keys.clear();this.touches.clear();this.hooks.save(this,true);this.hooks.briefing(this);
   }
   resize(){
+    if(this.recovering)return;
     const w=$('race').clientWidth,h=$('race').clientHeight;
     if(w&&h){this.world.resize(w,h);this.cockpit.resize(w,h);}
   }
@@ -263,15 +266,26 @@ export class Session{
   }
   pause(){if(this.paused||!this.active||this.game.state==='finished')return;
     this.checkMirrors(false);this.paused=true;cancelAnimationFrame(this.frameId);this.keys.clear();this.touches.clear();audio.silence();rumble(this.pad);this.hooks.pause(this);}
-  resume(){if(!this.paused||!this.active)return;resumeStart(this.game);this.haptics?.reset();this.triggers?.reset();this.paused=false;this.padLost=false;this.lastButtons=this.wheelButtons=null;this.previous=0;this.frameId=requestAnimationFrame(this.frame);}
+  resume(){
+    if(!this.paused||!this.active)return;
+    resumeStart(this.game);this.haptics?.reset();this.triggers?.reset();this.paused=false;this.padLost=false;
+    this.lastButtons=this.wheelButtons=null;this.previous=0;
+    if(document.hidden){this.pause();return;}
+    if(!this.recovering)this.frameId=requestAnimationFrame(this.frame);
+  }
   async restoreGraphics(){
     if(this.recovering)return;
     this.recovering=true;audio.silence();this.keys.clear();this.touches.clear();
     // A lost context gets one fresh WebGL 2 scene. A second loss settles on the 2D canvas.
     const lite=this.restored;this.restored=true;
     try{this.world.dispose();}catch(error){console.warn('Context cleanup',error instanceof Error?error.message:error);}
-    const replacement=await World.create($('viewport'),this.game,{...graphicsPrefs(),lite});
+    // Loading can outlive a restart or even the entire session. Mount only
+    // after checking that this session still owns the viewport.
+    const staging=document.createElement('div');
+    const replacement=await World.create(staging,this.game,{...graphicsPrefs(),lite});
     if(!this.active){replacement.dispose();return;}
+    $('viewport').replaceChildren(...staging.childNodes);
+    this.game.solids=replacement.game.solids;replacement.game=this.game;
     this.world=replacement;this.recovering=false;resumeStart(this.game);this.resize();this.previous=0;this.acc=0;
     this.game.say('Graphics restored · '+replacement.backend,3);
     if(!this.paused)this.frameId=requestAnimationFrame(this.frame);
@@ -336,5 +350,9 @@ export class Session{
     if(now>=this.nextSave){this.hooks.save(this,false);this.nextSave=now+500;}
     this.frameId=requestAnimationFrame(this.frame);
   }
-  dispose(){this.active=false;this.playback?.stop();cancelAnimationFrame(this.frameId);this.touches.clear();audio.silence();rumble(this.pad);this.abort.abort();this.world.dispose();$('coach').hidden=true;$('radio').hidden=false;$('race').hidden=true;$('garage').hidden=false;}
+  dispose(){
+    this.active=false;this.playback?.stop();cancelAnimationFrame(this.frameId);this.touches.clear();audio.silence();rumble(this.pad);this.abort.abort();
+    if(!this.recovering)this.world.dispose();
+    $('coach').hidden=true;$('radio').hidden=false;$('race').hidden=true;$('garage').hidden=false;
+  }
 }

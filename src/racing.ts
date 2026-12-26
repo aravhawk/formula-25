@@ -461,6 +461,7 @@ export class GrandPrix{
     resolveField(this,dt);
     if(!this.qualifying)detect(this,dt);
     if(this.state==='race'&&!this.qualifying&&!d.pit&&d.distance>0&&outside(this.track,d))d.cutLap=true;
+    let crossings:RaceCar[]|undefined,flagTime=this.chequered?-Infinity:Infinity;
     for(const car of this.players){
       if(car.finishTime!==null)continue;
       const old=car.oldDistance;
@@ -475,10 +476,17 @@ export class GrandPrix{
         const cross=this.raceTime-dt*(car.distance-lap*L)/Math.max(.0001,car.distance-old);
         car.lapTimes.push(cross-car.lapStart);car.lapStart=cross;car.completed=lap;
         if(car===d)car.harvested=car.deployed=0;
-        if(lap>=this.laps||this.chequered){
-          this.chequered=true;car.finishTime=cross;
-          if(car===d)this.state='finished';
-        }
+        (crossings??=[]).push(car);
+        if(lap>=this.laps)flagTime=Math.min(flagTime,cross);
+      }
+    }
+    // A lapped car can cross just before the winner within the same tick.
+    // lapStart now holds each crossing's interpolated time, independent of grid order.
+    if(crossings&&flagTime<Infinity){
+      this.chequered=true;
+      for(const car of crossings)if(car.lapStart>=flagTime){
+        car.finishTime=car.lapStart;
+        if(car===d)this.state='finished';
       }
     }
     if(this.state==='classifying')return;

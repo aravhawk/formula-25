@@ -592,7 +592,7 @@ async function launch(practice=false,record:SaveRecord|null=null,expected?:strin
     });
     active.saves=saves;active.audio=audio;active.line=driving.line==='on';
     if(record)restoreSession(active,record.snapshot);
-    try{await saves.claim(active,expected??null);savedOwner=saves.owner;}
+    try{await saves.claim(active,expected??null,record?.sequence);savedOwner=saves.owner;}
     catch(error){
       if(error instanceof SaveConflict)throw error;
       storageWarning('Autosave is unavailable. Check browser storage permissions.');

@@ -2,6 +2,8 @@ import type {RaceCar} from './field.ts';
 import type {Drive} from './physics.ts';
 import type {Session} from './session.ts';
 import type {GrandPrix,Difficulty} from './racing.ts';
+import {STEP} from './racing.ts';
+import {RB21} from './data.ts';
 // Keep identities and immutable circuit geometry in the running simulation. IndexedDB
 // preserves Sets, typed arrays and non-finite sector times through structured cloning.
 import {compounds,conditions,wings,type Setup,type Compound} from './setup.ts';
@@ -58,7 +60,9 @@ const wheelArray=(state:object|undefined,key:string)=>{
 };
 function validatePlayer(car:SavedCar){
   const {state,tyres,suspension}=car;
-  if(!tyres||!suspension||!finiteFields(state,['heading','yawRate','gear','energy','wear','damage'])||
+  if(!tyres||!suspension||!finiteFields(state,['heading','yawRate','bodyYaw','energy','wear','damage'])||
+     state.gear===undefined||!Number.isInteger(state.gear)||state.gear<1||state.gear>RB21.gears||
+     (state.fuel!==undefined&&(!Number.isFinite(state.fuel)||state.fuel<0))||
      !['fx','fy','angles'].every(key=>wheelArray(state,key))||
      !['coefficient','locked','spinning'].every(key=>wheelArray(tyres,key))||
      !['flat','disc','wear'].every(key=>!(key in tyres)||wheelArray(tyres,key))||
@@ -79,8 +83,8 @@ export function restoreGame(game:GrandPrix,saved:GameSnapshot){
   }
   for(const car of saved.cars){
     const target=roster.get(car.id)!;
-    if(!finiteFields(car.state,['distance','offset','speed','completed'])||!(car.state.used instanceof Set)||
-      !Array.isArray(car.state.lapTimes)||!Object.hasOwn(compounds,car.state.tyre)||
+    if(!finiteFields(car.state,['distance','offset','speed','completed','lapStart','targetSpeed','targetLane'])||!(car.state.used instanceof Set)||
+      !Array.isArray(car.state.lapTimes)||!car.state.lapTimes.every(Number.isFinite)||!Object.hasOwn(compounds,car.state.tyre)||
       (car.state.pit&&!Object.hasOwn(compounds,car.state.pit.compound))||
       (car.state.wing!==undefined&&!Object.hasOwn(wings,car.state.wing)))throw Error('Invalid car checkpoint.');
     if(target===game.player)validatePlayer(car);
@@ -126,7 +130,8 @@ export function validateCheckpoint(snapshot:Checkpoint){
     snapshot.game?.cars?.length!==(s.kind==='race'?20:1)||!Array.isArray(snapshot.game.order)||
     !finiteFields(r,['clock','raceTime','laps','sectorTime'])||!Array.isArray(r.bestSectors)||r.bestSectors.length!==3||
     !['grid','race','finished'].includes(r.state)||!['driving','briefing','results'].includes(c?.phase)||
-    !finiteFields(c,['acc'])||c.acc<0||(c.countdown!=null&&!(Number.isFinite(c.countdown)&&c.countdown>=0&&c.countdown<=3))||
+    !finiteFields(c,['acc'])||c.acc<0||(r.state!=='finished'&&c.acc>=STEP)||
+    (c.countdown!=null&&!(Number.isFinite(c.countdown)&&c.countdown>=0&&c.countdown<=3))||
     !finiteFields(c.before,['heading','distance','offset'])||
     !finiteFields(c.eye,['lateral','longitudinal','lookIn']))
     throw Error('This saved session cannot be read by this version of Formula 25.');

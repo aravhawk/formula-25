@@ -186,3 +186,48 @@ test('Legacy saves keep their timing but cannot restore an external viewpoint',(
   assert.equal(session.camera,undefined);assert.equal(session.eye.lookIn,.035);
   assert.equal(session.eye.fovName,'normal');
 });
+
+test('A slow resume cannot claim an older snapshot after another tab saves more progress',async()=>{
+  const open=browser(),driver=open(),resuming=open();
+  const record=(sequence,owner='driver')=>({owner,sequence,snapshot:{lap:sequence}});
+  await driver.commit(null,record(1));
+  const stale=await resuming.load();
+  await driver.commit('driver',record(2));
+  await assert.rejects(resuming.commit(stale.owner,record(1,'next'),stale.sequence),SaveConflict);
+  assert.deepEqual(await driver.load(),record(2));
+});
+
+test('An exit copy that advances during resume is preserved and can itself be claimed',async()=>{
+  const open=browser(),driver=open(),resuming=open();
+  const first={owner:'driver',sequence:1,snapshot:{lap:1}};
+  const latest={owner:'driver',sequence:2,snapshot:{lap:2}};
+  await driver.commit(null,first);
+  const stale=await resuming.load();
+  driver.finalCopy(latest);
+  await assert.rejects(resuming.commit(stale.owner,{...stale,owner:'next'},stale.sequence),SaveConflict);
+  const fresh=await resuming.load();
+  assert.deepEqual(fresh,latest);
+  await resuming.commit(fresh.owner,{...fresh,owner:'next'},fresh.sequence);
+  assert.deepEqual(await driver.load(),{...latest,owner:'next'});
+});
+
+test('A damaged mid-lap checkpoint cannot inject invalid physics or timing into the next tick',()=>{
+  const game=new GrandPrix(track,event,3,'race',2);
+  for(let i=0;i<1000;i++)game.tick(STEP,drive);
+  for(const [field,value] of [['gear',0],['gear',9],['gear',2.5],['fuel',NaN],['bodyYaw',Infinity],['lapStart',NaN],['lapTimes',[Infinity]],['targetLane',NaN]]){
+    const snapshot=structuredClone(captureGame(game));
+    snapshot.cars[2].state[field]=value;
+    assert.throws(()=>restoreGame(new GrandPrix(track,event,3,'race',2),snapshot),/checkpoint/,field);
+  }
+  const snapshot=structuredClone(captureGame(game));
+  snapshot.cars[0].state.targetSpeed=NaN;
+  assert.throws(()=>restoreGame(new GrandPrix(track,event,3,'race',2),snapshot),/checkpoint/);
+});
+
+test('A corrupt fixed-step backlog cannot trap a resumed session in the physics loop',()=>{
+  const saved=savedGame(new GrandPrix(track,event));
+  saved.cockpit.acc=Number.MAX_VALUE;
+  assert.throws(()=>validateCheckpoint(saved));
+  saved.cockpit.phase='results';saved.game.race.state='finished';saved.cockpit.acc=.18;
+  assert.equal(validateCheckpoint(saved),saved);
+});

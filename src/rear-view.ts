@@ -32,7 +32,7 @@ export class RearView {
         if(magnified)uv.setY(j,.48+(uv.getY(j)-.5)*.56);
       }
       const pane=new T.Mesh(geo,new T.MeshBasicMaterial({map:this.target.texture,depthWrite:false,depthTest:false}));
-      this.overlay.add(pane);canvas.style.opacity='0';return {canvas,pane,magnified,x:0,y:0};
+      this.overlay.add(pane);return {canvas,pane,magnified,x:0,y:0};
     });
   }
   resize(w:number,h:number,ratio=1){
@@ -72,7 +72,7 @@ export class RearView {
     renderer.autoClear=false;renderer.render(this.overlay,this.screen);renderer.autoClear=true;
   }
   dispose(){
-    for(const w of this.windows){w.canvas.style.opacity='';w.pane.geometry.dispose();w.pane.material.dispose();}
+    for(const w of this.windows){w.pane.geometry.dispose();w.pane.material.dispose();}
     this.target.dispose();
   }
 }
