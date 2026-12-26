@@ -209,3 +209,19 @@ test('A wet flying lap is slower than the equivalent dry lap and the reference d
   });
   assert(results[2]>results[1]&&results[1]>results[0]);
 });
+
+test('Releasing the brakes in reverse stops heating the discs after a forward stop',()=>{
+  const d=straight(8);
+  step(d,120,{brake:1});
+  assert.equal(d.speed,0);
+  assert(d.fx.every(f=>f<0));
+  assert(d.toggleReverse());
+  step(d,240,{throttle:1});
+  assert.equal(d.braking,0);
+  assert.equal(d.speed,5);
+  const hot=d.tyres.disc.slice();
+  step(d,120,{throttle:1});
+  assert(d.tyres.disc.every((temp,i)=>temp<hot[i]));
+  step(d,6,{brake:1});
+  assert(d.fx.every(f=>f<0));
+});

@@ -110,3 +110,19 @@ test('A rolling actuator affects acceleration and replay preserves its intermedi
   d.drs=false;moveFlap(d,.02);assert(d.wingOpen>0&&d.wingOpen<.5);
   moveFlap(d,.06);assert.equal(d.wingOpen,0);
 });
+
+test('A valid detection unlocks DRS again when a distant incident clears in the same zone',()=>{
+  const g=create(),d=g.player,r=g.ai[0],beam=track.detectors[0].at+L;
+  g.players=[d,r];g.ai=[r];g.order=[r,d];g.state='race';
+  crossing(g,r,beam,110);crossing(g,d,beam,110.8);
+  const start=track.zones[1][0]+L;
+  g.raceTime=120;
+  Object.assign(d,{distance:start+10,speed:60});
+  Object.assign(r,{distance:start+422,speed:62});
+  g.decide();assert(g.drsReady);
+  r.reverse=true;r.speed=2;g.decide();
+  assert(g.zoneCaution[1]);assert.notEqual(g.flag,'yellow');assert(!g.drsReady);
+  r.reverse=false;r.speed=45;g.raceTime+=1;d.distance+=60;g.decide();
+  assert(allowed(g,d,1,false));
+  assert(g.drsReady);
+});
