@@ -80,6 +80,16 @@ test('WebGL and garage images can share a cached flag even when the server varie
   assert.equal(await request(image+'?texture','cors'),installed);
   assert.equal(request('https://other.example'+image),undefined);
 });
+test('An interrupted update keeps the offline garage paired with its installed bundle',async()=>{
+  let online=true,garage=new Response('assets/old.js');
+  const {request}=await install(generate('assets/old.js',['assets/old.js']),{
+    put(req,response){if(new URL(req.url).pathname==='/')garage=response;},
+    match(req){return new URL(req.url).pathname==='/'?garage:undefined;},
+  },async()=>{if(online)return new Response('assets/new.js');throw Error('offline');});
+  assert.equal(await (await request('/','navigate')).text(),'assets/new.js');
+  online=false;
+  assert.equal(await (await request('/','navigate')).text(),'assets/old.js');
+});
 test('The worker respects Vary for requests outside the build manifest',async()=>{
   const {request}=await install(generate('Garage',[]),{
     match(req,options){if(options?.ignoreVary)return new Response('a different variant');},
