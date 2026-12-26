@@ -44,7 +44,12 @@ export function detect(game:StepField,dt:number){
   if(!detectors?.length)return;
   let passes:{c:RaceCar;time:number;index:number;station:number}[]|undefined;
   for(const c of game.players){
-    if(c.finishTime!=null||c.distance<=c.oldDistance||c.distance<0)continue;
+    if(c.finishTime!=null)continue;
+    if(c.distance<=c.oldDistance||c.distance<0){
+      // Backing over a loop makes it the next detector again on rejoining.
+      if(c.distance<c.oldDistance)c.nextLoop=undefined;
+      continue;
+    }
     if(c.nextLoop==null||c.loopIndex==null||c.nextLoop<=c.oldDistance){
       const lap=Math.floor(c.oldDistance/L),s=c.oldDistance-lap*L;
       let index=detectors.findIndex(p=>p.at>s);
