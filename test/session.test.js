@@ -128,6 +128,24 @@ test('Input handoffs and graphics recovery release DualSense triggers between fe
   await recovery.finish();
 });
 
+test('Polling a missing driving pad pauses once even with a spare connected',t=>{
+  const s=setup(t);
+  const pad=(index,x)=>({id:'Xbox',index,mapping:'standard',axes:[x,0],buttons:Array(17).fill({value:0})});
+  const driver=pad(0,.4),spare=pad(1,0);
+  let pads=[driver,spare];
+  navigator.getGamepads=()=>pads;
+  t.after(()=>{delete navigator.getGamepads;});
+  s.resume();
+  assert(s.inputs().steer>0);
+  pads=[null,spare];
+  s.inputs();
+  assert(s.paused&&s.padLost);
+  s.resume();
+  assert.equal(s.inputs().steer,0);
+  window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:driver}));
+  assert(!s.paused);
+});
+
 test('Keyboard activation shifts once and a pointer click does not shift twice',t=>{
   const s=setup(t),up=element('up'),shift=t.mock.method(s.game.player,'shift',()=>true);
   s.resume();

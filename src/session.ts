@@ -243,6 +243,11 @@ export class Session{
       for(const action of ['boost','drs','mirrors'] as const)if(wheel.buttons[action])held.add(action);
     }
     const pad=activePad(pads),v=(i:number)=>pad?.buttons[i]||0,pedal=(i:number)=>v(i)<.04?0:v(i);
+    // Polling can lose the driving pad before its disconnect event arrives.
+    const previous=this.pad;
+    if(previous&&input.device==='pad'&&previous.index!==pad?.pad.index&&!pads.some(p=>p.index===previous.index)){
+      this.padLost=true;this.pause();return null;
+    }
     if(pad){const pressed=pad.buttons.map(value=>value>.5);
       // Buttons still held from the pause menu are not new presses.
       const hit=(i:number)=>pressed[i]&&this.lastButtons&&!this.lastButtons[i];
@@ -272,7 +277,7 @@ export class Session{
   resume(){
     if(!this.paused||!this.active)return;
     resumeStart(this.game);this.haptics?.reset();this.triggers?.reset();this.paused=false;this.padLost=false;
-    this.lastButtons=this.wheelButtons=null;this.previous=0;
+    this.pad=undefined;this.lastButtons=this.wheelButtons=null;this.previous=0;
     if(document.hidden){this.pause();return;}
     if(!this.recovering)this.frameId=requestAnimationFrame(this.frame);
   }
@@ -299,7 +304,7 @@ export class Session{
     // Hold an even half rate when the display refreshes faster than the scene can be drawn.
     if(this.world.cadence&&this.world.cadence>1&&(this.held=(this.held+1)%this.world.cadence)){this.frameId=requestAnimationFrame(this.frame);return;}
     const dt=this.previous?(now-this.previous)/1000:0;this.previous=now;
-    const drive=this.inputs();if(this.paused)return;
+    const drive=this.inputs();if(!drive||this.paused)return;
     const elapsed=Math.min(dt,.19);
     this.acc+=Math.max(0,elapsed-this.countdown);
     this.countdown=Math.max(0,this.countdown-elapsed);
