@@ -1,4 +1,4 @@
-import type {Circuit,Point3} from './circuit.ts';
+import {surfaceY,type Circuit,type Point3} from './circuit.ts';
 // Keep reconstructed buildings and grandstands outside the available road and
 // runoff. Each indexed rectangle spans one interval of the circuit.
 interface Reservation {
@@ -11,15 +11,27 @@ export class CourseClearance{
   constructor(track?:Circuit){
     if(!track)return;
     for(let i=0;i<track.points.length;i++){
-      // A rail runs straight between two stations, so the wider end bounds the interval.
-      const f=track.at((i+.5)*track.step),a=track.frames[i],b=track.frames[(i+1)%track.frames.length];
-      const left=Math.max(a.leftWall,b.leftWall),right=Math.max(a.rightWall,b.rightWall),shift=(right-left)/2;
-      this.reserve(f.x+shift*f.nx,f.z+shift*f.nz,f.yaw,right+left+.7,track.step*1.3,
-        f.y-1,f.y+2,(i+.5)*track.step);
+      // The outside rail travels farther than the centreline in a bend.
+      // Bound all four rail endpoints in the chord's local frame.
+      const j=(i+1)%track.points.length,a=track.points[i],b=track.points[j];
+      const yaw=Math.atan2(b[0]-a[0],a[2]-b[2]),c=Math.cos(yaw),s=Math.sin(yaw);
+      const x=(a[0]+b[0])/2,y=(a[1]+b[1])/2,z=(a[2]+b[2])/2;
+      let left=0,right=0,reach=track.step*.65,low=y,high=y;
+      for(const k of [i,j]){
+        const l=track.rails.left[k],r=track.rails.right[k],f=track.frames[k];
+        left=Math.max(left,(x-l.x)*c+(z-l.z)*s);
+        right=Math.max(right,(r.x-x)*c+(r.z-z)*s);
+        reach=Math.max(reach,Math.abs((l.x-x)*s-(l.z-z)*c),Math.abs((r.x-x)*s-(r.z-z)*c));
+        const road={y:track.points[k][1],bank:f.bank};
+        const yl=surfaceY(road,-f.leftWall),yr=surfaceY(road,f.rightWall);
+        low=Math.min(low,yl,yr);high=Math.max(high,yl,yr);
+      }
+      const shift=(right-left)/2;
+      this.reserve(x+shift*c,z+shift*s,yaw,right+left+.7,2*reach,low-1,high+2,(i+.5)*track.step,y);
     }
   }
-  reserve(x:number,z:number,yaw:number,width:number,length:number,bottom:number,top:number,station?:number){
-    const tile={x,z,c:Math.cos(yaw),s:Math.sin(yaw),w:width/2,l:length/2,bottom,top,y:bottom+1,station};
+  reserve(x:number,z:number,yaw:number,width:number,length:number,bottom:number,top:number,station?:number,y=bottom+1){
+    const tile={x,z,c:Math.cos(yaw),s:Math.sin(yaw),w:width/2,l:length/2,bottom,top,y,station};
     for(const key of this.keys(x,z,tile.w+tile.l)){
       if(!this.cells.has(key))this.cells.set(key,[]);
       this.cells.get(key)!.push(tile);

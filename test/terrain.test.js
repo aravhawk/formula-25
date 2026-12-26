@@ -16,6 +16,15 @@ const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json
 const events=json('calendar');
 const circuit=e=>setupCircuit(new Circuit(json(String(e.round).padStart(2,'0'))),e);
 
+test('Scenery cannot occupy the outside of a hairpin or the low edge of a banked turn',()=>{
+  for(const [round,i,side] of [[8,307,1],[15,198,-1]]){
+    const t=circuit(events[round-1]),roads=new CourseClearance(t),s=i*t.step;
+    const [x,y,z]=t.position(s,side*(t.wallAt(s,side)-1));
+    assert(roads.intersects(x,z,t.frames[i].yaw,.12,.12,y,y+.1),t.event.city);
+    assert(!roads.intersects(x,z,t.frames[i].yaw,.12,.12,y+8,y+9),t.event.city);
+  }
+});
+
 test('Sector bridges span each timing point with both supports clear of every ribbon of track',()=>{
   for(const e of events){
     const t=circuit(e),roads=new CourseClearance(t),reserved=new CourseClearance();
