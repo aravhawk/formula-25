@@ -2,6 +2,8 @@
 
 Race Max Verstappen’s No. 1 Oracle Red Bull Racing RB21 on all 24 circuits of the 2025 Formula 1 calendar. Drive from the cockpit in changing weather, fight 19 rivals across a championship with six Sprints, or beat your ghost and review the lap on telemetry.
 
+**[Play it at formula.aravjain.dev](https://formula.aravjain.dev)**
+
 ![Formula 25 garage artwork](public/assets/paddock-day.webp)
 
 ## Run locally
@@ -15,11 +17,28 @@ pnpm install --frozen-lockfile
 pnpm run dev
 ```
 
-Open the local URL printed by Vite. Choose **First drive** to learn the controls or **Start race** to line up on the grid. The game loads its assets over HTTP.
+Open the local URL printed by Vite. Choose **First drive** to learn the controls or **Start race** to line up on the grid. The game loads its assets over HTTP. It needs no API keys or environment variables.
+
+## Agent setup
+
+Paste this into Claude Code, Codex, Grok Bot or another coding agent:
+
+```text
+Set up Formula 25 on this machine.
+1. git clone https://github.com/aravhawk/formula-25.git && cd formula-25
+2. Check that `node -v` is 26.x and `pnpm -v` is 11.x. Install them if missing.
+3. pnpm install --frozen-lockfile
+   No API keys, .env file or environment variables are needed.
+4. Run pnpm run typecheck, pnpm test and pnpm run build. All three must pass.
+5. Start `pnpm start` in the background, confirm http://localhost:4173 returns
+   the Formula 25 page, then stop that process.
+6. Start `pnpm run dev` and give me the local URL Vite prints.
+Report any step that fails with its output. Do not edit source files or tests.
+```
 
 ## Deploy to Vercel
 
-Import the GitHub repository as a new Vercel project. Use the repository root, the **Vite** preset and Node.js **26.x**. The included configuration runs `pnpm install --frozen-lockfile`, builds with `pnpm run build` and serves `dist`. The app needs no API keys, server database or environment variables. Use the same production domain across releases so players keep access to their browser saves. The canonical link, the Open Graph and Twitter card tags and the JSON-LD in `index.html`, plus `public/robots.txt` and `public/sitemap.xml`, name `https://formula.aravhawk.com`. If you deploy under another domain, replace it in those files and in `test/metadata.test.js`. The 1200 by 630 share image is `public/og-image.jpg`, and its source is `scripts/og-image.html`. The apple-touch-icon and favicon are built from `scripts/icons.html` and `scripts/favicon-ico.mjs`. The game has one page and one language, so the sitemap lists one URL and there is no hreflang.
+Import the GitHub repository as a new Vercel project. Use the repository root, the **Vite** preset and Node.js **26.x**. The included configuration runs `pnpm install --frozen-lockfile`, builds with `pnpm run build` and serves `dist`. The app needs no API keys, server database or environment variables. Use the same production domain across releases so players keep access to their browser saves. The live site is [formula.aravjain.dev](https://formula.aravjain.dev). The canonical link, the Open Graph and Twitter card tags and the JSON-LD in `index.html`, plus `public/robots.txt` and `public/sitemap.xml`, still name the earlier domain, `formula.aravhawk.com`, which redirects to the live site. If you deploy under your own domain, replace `formula.aravhawk.com` in those files and in `test/metadata.test.js`. The 1200 by 630 share image is `public/og-image.jpg`, and its source is `scripts/og-image.html`. The apple-touch-icon and favicon are built from `scripts/icons.html` and `scripts/favicon-ico.mjs`. The game has one page and one language, so the sitemap lists one URL and there is no hreflang.
 
 ## Autosave and recovery
 
@@ -116,11 +135,13 @@ Open **Telemetry** with T, X / □ or the graph button. Drag through the trace t
 
 Use Node.js 26 LTS and pnpm 11. Run these commands in the source directory.
 
-    pnpm install --frozen-lockfile
-    pnpm run typecheck
-    pnpm test
-    pnpm run build
-    pnpm start
+```sh
+pnpm install --frozen-lockfile
+pnpm run typecheck
+pnpm test
+pnpm run build
+pnpm start
+```
 
 The production preview listens on port 4173. The build in `dist` can also be served with `python3 -m http.server 8080 --directory dist`. The build writes `sw.js`, which caches every file for offline play.
 
@@ -160,6 +181,6 @@ The game renders with WebGL 2. A lightweight Canvas view takes over when WebGL 2
 
 ## Contributing and license
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for development and bug reporting. Project code uses the [MIT license](LICENSE). Fonts, maps, datasets and third-party assets have their own [notices](public/licenses), including [circuit-specific imagery credits](public/licenses/landscape.txt). See also the [flag-icons license](public/assets/flags/LICENSE.txt), [Saira license](public/assets/saira-OFL.txt) and [garage artwork notes and generation prompts](scripts/artwork.md).
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development and bug reporting, the [code of conduct](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md) to report a vulnerability privately. Project code uses the [MIT license](LICENSE). Fonts, maps, datasets and third-party assets have their own [notices](public/licenses), including [circuit-specific imagery credits](public/licenses/landscape.txt). See also the [flag-icons license](public/assets/flags/LICENSE.txt), [Saira license](public/assets/saira-OFL.txt) and [garage artwork notes and generation prompts](scripts/artwork.md).
 
 Formula 25 is an independent fan project. Formula 1, team and driver marks belong to their respective owners.

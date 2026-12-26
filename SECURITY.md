@@ -1,5 +1,12 @@
-# Reporting a security issue
+# Security policy
 
-To report a vulnerability, use **Report a vulnerability** on the [Security page](https://github.com/aravhawk/formula-25/security) when private reporting is available. Otherwise ask for a private contact channel in an issue before sharing sensitive details.
+**Never report a security vulnerability in a public GitHub issue or a public pull request.**
 
-Include the affected commit or release, browser version, impact and enough information for the maintainer to investigate. Share only game data created for testing.
+Report it privately through either channel:
+
+- [GitHub Private Vulnerability Reporting](https://github.com/aravhawk/formula-25/security/advisories/new)
+- Email [security@aravjain.dev](mailto:security@aravjain.dev)
+
+Include the affected commit, the browser and its version, the impact and the steps to reproduce it. Share only game data created for testing.
+
+Formula 25 runs in the browser and keeps saves on the player's device. Fixes are made on the `main` branch.
