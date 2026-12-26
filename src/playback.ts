@@ -125,9 +125,9 @@ function open(session:Session,button:HTMLButtonElement){
     position=clamp(t,0,duration);previous=0;
     world.plumes?.rebuild(replay,scene,position);draw(0);
   }
-  function step(frames:number){
+  function step(direction:-1|1){
     if(playing)play(false);
-    jump(position+frames/30);
+    jump(replay.stepTime(position,direction));
   }
   function speed(){
     scale=scale===1?.5:scale===.5?.25:1;

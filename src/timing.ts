@@ -18,7 +18,8 @@ export function recordCrossing(car:StepCar,now:number,dt:number,length=0){
     car.crossings[mod(k,samples)]=now-dt*(car.distance-step*k)/(car.distance-car.oldDistance);
   }
 }
-export function interval(car:RaceCar,ahead:RaceCar,now:number,length:number){
+type Transponder=Pick<RaceCar,'distance'|'speed'|'crossings'>;
+export function interval(car:Transponder,ahead:Transponder,now:number,length:number){
   const gap=mod(ahead.distance-car.distance,length);
   if(car.crossings&&ahead.crossings&&gap<(ahead.crossings.length-1)*step){
     const station=car.distance+Math.floor((ahead.distance-car.distance)/length)*length;
@@ -33,6 +34,10 @@ export function interval(car:RaceCar,ahead:RaceCar,now:number,length:number){
 // A car's cool-down lap is never part of its classified distance. Lapped
 // finishers can cross the line before the cars fighting for second place.
 export const timedDistance=(car:RaceCar,length:number)=>car.finishTime==null?car.distance:car.completed*length;
+export function timedInterval(car:RaceCar,ahead:RaceCar,now:number,length:number){
+  const timed=(c:RaceCar)=>c.finishTime==null?c:{distance:timedDistance(c,length),speed:c.speed,crossings:c.crossings};
+  return interval(timed(car),timed(ahead),car.finishTime??now,length);
+}
 export const runningOrder=(length:number)=>(a:RaceCar,b:RaceCar)=>timedDistance(b,length)-timedDistance(a,length)||
   (a.finishTime??Infinity)-(b.finishTime??Infinity)||a.slot-b.slot;
 

@@ -3,7 +3,7 @@ import type {GrandPrix} from './racing.ts';
 import {element as $,type ShowDialog} from './dom.ts';
 import {DRIVER,colors,formatTime} from './data.ts';
 import {compounds,type Compound} from './setup.ts';
-import {bestLap,interval,runningOrder,timedDistance} from './timing.ts';
+import {bestLap,runningOrder,timedDistance,timedInterval} from './timing.ts';
 import {icon} from './garage.ts';
 
 interface TimingRow {
@@ -34,8 +34,7 @@ function gap(game:GrandPrix,row:TimingRow,ahead?:TimingRow){
   if(row.result&&ahead.result)return signed(row.result.time-ahead.result.time);
   if(row.car.finishTime!=null&&ahead.car.finishTime!=null)return signed(row.car.finishTime-ahead.car.finishTime);
   if(row.car.distance<0)return '—';
-  const leader=ahead.car.finishTime==null?ahead.car:{...ahead.car,distance:ahead.distance};
-  return signed(interval(row.car,leader,game.raceTime,game.track.length));
+  return signed(timedInterval(row.car,ahead.car,game.raceTime,game.track.length));
 }
 
 // Paused races show the running order. At the flag use the same lap

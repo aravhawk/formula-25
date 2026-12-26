@@ -127,7 +127,9 @@ function clearToLeave(game:GrandPrix,car:RaceCar){
   for(const other of game.players){
     if(other===car||!other.pit||other.offset>track.width+4.35&&!other.pit.moving)continue;
     const gap=mod(other.distance-car.distance+L/2,L)-L/2;
-    if(gap< -5.8&&car.team===other.team)continue;
+    // A compressed queue can stop closer than the release margin. The
+    // teammate waiting for this same bay cannot move until we leave.
+    if(car.team===other.team&&(gap< -5.8||gap<0&&!other.pit.serviced&&other.speed===0))continue;
     if(gap<7&&gap>-(5.8+other.speed*1.5))return false;
   }
   return true;

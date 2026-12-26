@@ -6,7 +6,7 @@ import {clamp,formatTime} from './data.ts';
 import {compounds} from './setup.ts';
 import {proximity,brakingCue} from './race-guide.ts';
 import {lapDelta} from './time-trial.ts';
-import {interval} from './timing.ts';
+import {timedDistance,timedInterval} from './timing.ts';
 import {PIT_LIMIT} from './pit-lane.ts';
 import {flagMessage} from './race-control.ts';
 import {launchPending,startPrompt} from './launch.ts';
@@ -34,18 +34,14 @@ export function comparison(g:GrandPrix,mirrors=false){
     return {label:'P1  '+signedTime(delta),tone:delta<=0?'gain':'loss'};
   }
   if(g.state==='grid')return {label:'Starting grid'};
-  if(mirrors){
-    const behind=g.order[g.order.indexOf(d)+1];
-    if(!behind)return {label:'Last car'};
-    const laps=Math.floor((d.distance-behind.distance)/g.track.length);
-    if(d.distance<behind.distance)return {label:'Overtaking'};
-    return {label:behind.id+'  −'+(laps>0?laps+' LAP'+(laps>1?'S':''):interval(behind,d,g.raceTime,g.track.length).toFixed(3))};
-  }
-  const ahead=g.order[g.order.indexOf(d)-1];
-  if(!ahead)return {label:'Race leader'};
-  if(ahead.distance<d.distance)return {label:'Overtaking'};
-  const laps=Math.floor((ahead.distance-d.distance)/g.track.length);
-  return {label:ahead.id+'  +'+(laps>0?laps+' LAP'+(laps>1?'S':''):interval(d,ahead,g.raceTime,g.track.length).toFixed(3))};
+  const other=g.order[g.order.indexOf(d)+(mirrors?1:-1)];
+  if(!other)return {label:mirrors?'Last car':'Race leader'};
+  const ahead=mirrors?d:other,behind=mirrors?other:d,L=g.track.length;
+  const gap=timedDistance(ahead,L)-timedDistance(behind,L);
+  if(gap<0)return {label:'Overtaking'};
+  const laps=Math.floor(gap/L);
+  const value=laps>0?laps+' LAP'+(laps>1?'S':''):timedInterval(behind,ahead,g.raceTime,L).toFixed(3);
+  return {label:other.id+(mirrors?'  −':'  +')+value};
 }
 
 function clock(g:GrandPrix,mirrors?:boolean){
