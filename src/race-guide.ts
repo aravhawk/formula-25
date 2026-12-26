@@ -68,13 +68,20 @@ export function distanceBoards(track:Circuit){
 // Each side gets the strongest warning. Wrap the gap for cars a lap apart.
 export function proximity(game:GrandPrix){
   const d=game.player,L=game.track.length;
+  if(game.state!=='race'||d.pit)return [0,0];
+  // The live heading follows travel. Project onto the chassis axes for the driver's arrows.
+  const slip=d.bodyYaw??0,yaw=(d.heading??0)+slip,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const forward=(d.reverse?-d.speed:d.speed)*Math.cos(slip);
   let left=0,right=0;
-  if(game.state==='race'&&!d.pit)for(const car of game.ai){
+  for(const car of game.ai){
     if(car.pit)continue;
-    const gap=mod(car.distance-d.distance+L/2,L)-L/2;
-    const side=car.offset-d.offset;
+    const delta=car.distance-d.distance,along=delta-Math.round(delta/L)*L;
+    if(Math.abs(along)>13)continue; // Diagonal of the 12 m by 5 m warning zone.
+    const across=car.offset-d.offset;
+    const gap=along*cs+across*sn,side=across*cs-along*sn;
     if(Math.abs(side)<1||Math.abs(side)>5||gap>5.5)continue;
-    const level=gap>=-5.5?2:gap>=-12&&car.speed>d.speed+1?1:0;
+    const closing=car.speed*cs+(car.laneVelocity||0)*sn-forward;
+    const level=gap>=-5.5?2:gap>=-12&&closing>1?1:0;
     if(side<0)left=Math.max(left,level);
     else right=Math.max(right,level);
   }

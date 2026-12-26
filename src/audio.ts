@@ -1,6 +1,6 @@
 import type {RaceState} from './racing.ts';
 import {gainFor,type Channel} from './levels.ts';
-import {clamp,mod} from './data.ts';
+import {clamp} from './data.ts';
 import {CYCLE_HZ,pressureWave} from './exhaust.ts';
 import {automaticRPM,type Drive} from './physics.ts';
 import {shelter,sprayLoad,surfaceWater,thrownWater,type SprayScene,type SpraySource} from './surface.ts';
@@ -18,16 +18,20 @@ interface AudioScene extends SprayScene {
 // the line of sight for the pitch shift, including across the start line.
 export function passingCars(game:AudioScene,d:Drive){
   const voices:(PassingVoice|null)[]=[null,null],L=game.track.length;
+  // The rendered heading includes body yaw. Pan by seat orientation, Doppler by velocity.
+  const yaw=d.heading??0,cs=Math.cos(yaw),sn=Math.sin(yaw);
+  const course=yaw-(d.bodyYaw??0),speed=d.reverse?-d.speed:d.speed;
+  const forward=speed*Math.cos(course),lateral=speed*Math.sin(course);
   for(const car of game.ai){
-    const gap=mod(car.distance-d.distance+L/2,L)-L/2;
+    const delta=car.distance-d.distance,gap=delta-Math.round(delta/L)*L;
     if(Math.abs(gap)>65)continue;
-    const dx=car.offset-d.offset,index=dx<0?0:1;
+    const dx=car.offset-d.offset,side=dx*cs-gap*sn,index=side<0?0:1;
     const range=Math.hypot(gap,dx,1.5);
     if(voices[index]&&voices[index].range<range)continue;
-    const closing=clamp((d.speed-car.speed)*gap/range,-75,75);
+    const closing=clamp(((forward-car.speed)*gap+lateral*dx)/range,-75,75);
     const doppler=343/(343-closing);
     const rpm=game.state==='grid'?6400+((car.slot??0)%5)*470:automaticRPM(car.speed);
-    voices[index]={range,pan:clamp(2.4*dx/range,-.95,.95),pitch:rpm/120*doppler,
+    voices[index]={range,pan:clamp(2.4*side/range,-.95,.95),pitch:rpm/120*doppler,
       gain:((car.longitudinalG??0)<-.2?.18:.32)*Math.max(0,1-range/65)**2/(1+range*.087)};
   }
   return voices;
