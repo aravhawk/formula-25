@@ -48,16 +48,19 @@ export class RaceStore{
       req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
     });
     if(!record)return null;
+    const tail=this.readFinal(record.owner);
+    return tail&&tail.sequence>record.sequence?tail:record;
+  }
+  private readFinal(owner:string){
     try{
-      const tail:SaveRecord|null=JSON.parse(this.storage()?.getItem(tailKey(record.owner))||'null',decode);
-      if(tail?.owner===record.owner&&tail.sequence>record.sequence)return tail;
+      const tail:SaveRecord|null=JSON.parse(this.storage()?.getItem(tailKey(owner))||'null',decode);
+      if(tail?.owner===owner)return tail;
     }catch{/* The committed IndexedDB snapshot still works if a final write failed. */}
-    return record;
   }
   finalCopy(record:SaveRecord){
     try{this.storage()?.setItem(tailKey(record.owner),JSON.stringify(record,encode));}catch{/* Regular checkpoints use IndexedDB. */}
   }
-  async commit(expected:string|null,record:SaveRecord|null){
+  async commit(expected:string|null,record:SaveRecord|null,resumeSequence?:number){
     const db=await this.open();
     await new Promise<void>((resolve,reject)=>{
       let tx:IDBTransaction;
@@ -68,6 +71,11 @@ export class RaceStore{
       read.onsuccess=()=>{
         const head:Pick<SaveRecord,"owner"|"sequence">|undefined=read.result;
         if((head?.owner??null)!==expected){conflict=true;tx.abort();return;}
+        // The previous owner can keep driving while the circuit and GPU assets load.
+        if(head&&resumeSequence!==undefined&&
+          (head.sequence>resumeSequence||(this.readFinal(head.owner)?.sequence??0)>resumeSequence)){
+          conflict=true;tx.abort();return;
+        }
         if(record){
           if(head?.owner===record.owner&&head.sequence>=record.sequence)return;
           store.put({owner:record.owner,sequence:record.sequence},'head');store.put(record,'race');

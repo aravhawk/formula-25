@@ -23,8 +23,8 @@ export class SessionSaves{
     return {owner:this.owner,sequence:++this.sequence,
       snapshot:structuredClone(captureSession(session,this.setup))};
   }
-  async claim(session:Session,expected:string|null){
-    await store.commit(expected,this.record(session));this.enabled=true;
+  async claim(session:Session,expected:string|null,resumeSequence?:number){
+    await store.commit(expected,this.record(session),resumeSequence);this.enabled=true;
   }
   async save(session:Session,final?:boolean){
     if(!this.enabled||!final&&this.busy)return;

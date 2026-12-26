@@ -129,3 +129,19 @@ test('Cooling down cannot promote a lapped finisher and penalties count only at 
   assert.deepEqual(final.map(r=>r.car.id),[d.id,a.id,b.id]);
   assert.equal(final[1].gap,'+3.000');assert.equal(final[2].interval,'+1 lap');
 });
+
+test('The flag goes to cars crossing after the winner on the same tick, regardless of grid order',()=>{
+  for(const reverse of [false,true])for(const gap of [.08,.32]){
+    const g=create(),d=g.player,leader=g.ai[0],L=track.length;
+    g.state='race';g.raceTime=270;
+    Object.assign(d,{distance:2*L-gap,completed:1,offset:3,speed:50,lapStart:130,lapTimes:[130]});
+    Object.assign(leader,{distance:3*L-.2,completed:2,offset:-3,speed:50,lapStart:180,lapTimes:[90,90]});
+    if(reverse)g.players.reverse();
+    g.tick(STEP);
+    assert.equal(leader.completed,3);
+    assert.equal(d.completed,2);
+    assert.equal(d.lapStart>leader.finishTime,gap>.2);
+    assert.equal(d.finishTime,gap>.2?d.lapStart:null);
+    assert.equal(g.state,gap>.2?'finished':'race');
+  }
+});
