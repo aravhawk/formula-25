@@ -55,9 +55,9 @@ export function readPad(pad:Gamepad,moved:Set<number>=new Set()):PadState{
 }
 const seen=new Map<number,Set<number>>();let slot=-1,shaking=false;
 globalThis.addEventListener?.('gamepaddisconnected',event=>seen.delete(event.gamepad.index));
-// The pad in use: keep the current one until another is pressed while it sits idle.
+// Prefer deliberate presses, then light driving inputs. Keep the current pad on ties.
 export function activePad(pads=controllers()){
-  let first=null,held=null,busy=null;
+  let chosen=null,priority=-1;
   for(const pad of pads){
     if(!pad||pad.connected===false||pad.buttons.length<4||pad.axes.length<2)continue;
     // A released wheel pedal often reads ±1. Interpreting it as the
@@ -66,9 +66,11 @@ export function activePad(pads=controllers()){
     if(!seen.has(pad.index))seen.set(pad.index,new Set());
     const state=readPad(pad,seen.get(pad.index));
     state.busy=state.buttons.some(v=>v>.5)||Math.abs(state.x)>.5||Math.abs(state.y)>.5;
-    first??=state;if(pad.index===slot)held=state;if(state.busy)busy??=state;
+    // Match the race's steering and pedal dead zones without triggering menu navigation.
+    const driving=stick(state.x)||state.buttons[6]>=.04||state.buttons[7]>=.04;
+    const rank=state.busy?2:driving?1:0;
+    if(rank>priority||rank===priority&&pad.index===slot){chosen=state;priority=rank;}
   }
-  const chosen=held&&(held.busy||!busy)?held:busy||first;
   slot=chosen?chosen.pad.index:-1;
   return chosen;
 }
