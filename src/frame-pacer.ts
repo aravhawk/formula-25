@@ -51,13 +51,14 @@ export class FramePacer{
     this.p95=sorted[Math.ceil(sorted.length*.95)-1];
     this.mean=this.window/sorted.length;
     const late=this.samples.filter(v=>v>held*1.45).length/this.samples.length;
-    const early=this.samples.filter(v=>v<held*.7).length/this.samples.length;
-    const fastest=sorted[0];
+    // Require more than 6% of frames to support the inferred refresh interval.
+    // A single unusually short frame would otherwise inflate the skip count.
+    const early=sorted[Math.floor(sorted.length*.06)];
     this.samples.length=0;this.window=0;this.interval=held;this.measured=true;
     const scale=this.scale,cadence=this.cadence;
     const target=this.refresh?Math.max(1/120,this.refresh*this.cadence):0;
-    const overBudget=target&&this.p95>target*1.30;
-    if(overBudget||late>.06||held>1/45){
+    const overBudget=target?this.p95>target*1.30:held>1/45;
+    if(overBudget||late>.06){
       // A failed step up waits twice as long before the next attempt.
       if(this.probed)this.patience=Math.min(64,this.patience*2);
       this.calm=this.full=0;
@@ -70,9 +71,9 @@ export class FramePacer{
       else if(cadence===1&&held<1/90&&scale<.9){this.cadence=2;this.scale=1;}
       else if(held>1/30)this.scale=Math.max(this.floor,scale*Math.max(.5,Math.sqrt(.02/held)));
       else this.scale=Math.max(this.floor,scale-(late>.3?.12:.07));
-    }else if(!this.refresh&&early>.06&&cadence===1){
+    }else if(!this.refresh&&early<held*.7&&cadence===1){
       // Most frames take two refreshes and a few take one: lock to the rate that is being held.
-      this.cadence=Math.max(2,Math.round(held/fastest));this.calm=this.full=0;this.retries=2;
+      this.cadence=Math.max(2,Math.round(held/early));this.calm=this.full=0;this.retries=2;
     }else{
       this.floorWindows=0;
       if(scale===1&&cadence>1&&++this.full>=40&&this.retries<2){this.cadence=1;this.retries++;this.full=0;}

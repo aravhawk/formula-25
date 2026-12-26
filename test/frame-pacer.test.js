@@ -21,6 +21,20 @@ test('A GPU with headroom keeps full resolution at the display rate',()=>{
   assert.equal(pacer.scale,1);assert.equal(pacer.cadence,1);assert.equal(run.changes,0);
 });
 
+test('A measured 30 Hz display keeps full resolution when every refresh is met',()=>{
+  const pacer=new FramePacer(.6,1/30),run=drive(pacer,1/30,.009,30);
+  assert.equal(run.changes,0);
+  drive(pacer,1/30,.05,30);
+  assert(pacer.scale<1);
+});
+
+test('One short interval cannot dictate the cadence of an unmeasured 120 Hz display',()=>{
+  const pacer=new FramePacer(.6,0);
+  pacer.settle=0;
+  for(const dt of [.001,1/120,1/120,1/120,...Array(44).fill(1/60)])pacer.add(dt);
+  assert.equal(pacer.cadence,2);
+});
+
 test('A 60 Hz display that misses refreshes trades resolution for even frames',()=>{
   const pacer=new FramePacer(.6),run=drive(pacer,1/60,.021);
   assert(pacer.scale<1&&pacer.scale>=.6);assert.equal(pacer.cadence,1);
