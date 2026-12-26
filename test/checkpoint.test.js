@@ -98,6 +98,19 @@ test('Stale writes, discarded sessions and older final copies cannot replace a n
   await assert.rejects(writer.commit('a',rec('a',6)),SaveConflict);
 });
 
+test('A late exit after takeover discards only the superseded tab’s backup',async()=>{
+  const open=browser(),old=open(),current=open();
+  const record=(owner,sequence)=>({owner,sequence,snapshot:{lap:sequence}});
+  await old.commit(null,record('old',1));
+  await current.commit('old',record('new',1));
+  current.finalCopy(record('new',2));
+  old.finalCopy(record('old',2));
+  assert.ok(old.storage().getItem('formula25.v1.final.old'));
+  await assert.rejects(old.commit('old',record('old',2)),SaveConflict);
+  assert.equal(old.storage().getItem('formula25.v1.final.old'),undefined);
+  assert.deepEqual(await current.load(),record('new',2));
+});
+
 test('Mismatched roster and unknown save versions are rejected',()=>{
   const race=new GrandPrix(track,event);const saved=savedGame(race);
   assert.throws(()=>validateCheckpoint({...saved,version:2}));

@@ -62,6 +62,9 @@ export class RaceStore{
   finalCopy(record:SaveRecord){
     try{this.storage()?.setItem(tailKey(record.owner),JSON.stringify(record,encode));}catch{/* Regular checkpoints use IndexedDB. */}
   }
+  private removeFinal(owner:string){
+    try{this.storage()?.removeItem(tailKey(owner));}catch{/* Storage may be disabled. */}
+  }
   async commit(expected:string|null,record:SaveRecord|null,resumeSequence?:number){
     const db=await this.open();
     await new Promise<void>((resolve,reject)=>{
@@ -72,7 +75,12 @@ export class RaceStore{
       let conflict=false;
       read.onsuccess=()=>{
         const head:Pick<SaveRecord,"owner"|"sequence">|undefined=read.result;
-        if((head?.owner??null)!==expected){conflict=true;tx.abort();return;}
+        if((head?.owner??null)!==expected){
+          // A late page exit can recreate a backup after takeover or discard.
+          // Only the old owner's own save can leave that orphan behind.
+          if(expected&&record?.owner===expected)this.removeFinal(expected);
+          conflict=true;tx.abort();return;
+        }
         // The previous owner can keep driving while the circuit and GPU assets load.
         if(head&&resumeSequence!==undefined&&
           (head.sequence>resumeSequence||(this.readFinal(head.owner)?.sequence??0)>resumeSequence)){
@@ -86,8 +94,6 @@ export class RaceStore{
       tx.oncomplete=()=>resolve();
       tx.onabort=()=>reject(conflict?new SaveConflict('This race is open in another tab.'):tx.error||Error('Save aborted.'));
     });
-    if(expected&&expected!==record?.owner){
-      try{this.storage()?.removeItem(tailKey(expected));}catch{/* Storage may be disabled. */}
-    }
+    if(expected&&expected!==record?.owner)this.removeFinal(expected);
   }
 }
