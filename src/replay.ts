@@ -100,6 +100,19 @@ export class Replay{
   capacity=0;
   at(i:number){return this.frames[mod(this.cursor-this.size+i,this.capacity)];}
   get duration(){return this.size>1?this.at(this.size-1).time-this.at(0).time:0;}
+  // The final frame may be less than one sample period after the last
+  // regular frame. Step to a recorded timestamp even after a free seek.
+  stepTime(seconds:number,direction:-1|1){
+    if(this.size<2)return 0;
+    const start=this.at(0).time;
+    let lo=0,hi=this.size;
+    while(lo<hi){
+      const mid=(lo+hi)>>1,t=this.at(mid).time-start;
+      if(direction>0?t<=seconds:t<seconds)lo=mid+1;else hi=mid;
+    }
+    const index=clamp(direction>0?lo:lo-1,0,this.size-1);
+    return this.at(index).time-start;
+  }
   record(game:GrandPrix){
     if(game.state==='grid'||game.practice)return;
     if(!this.size)this.capacity=(game.qualifying?240:20)*HZ+1;
