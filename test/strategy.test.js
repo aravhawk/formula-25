@@ -41,6 +41,27 @@ test('The engineer waits for a clear radio, announces the window once and never 
   assert.match(resume.message,/repairs/);assert(!resume.player.requested);
 });
 
+test('A missed pit entry moves repair advice to the next usable lap',()=>{
+  const g=race(1,'MEDIUM',3),d=g.player,L=g.track.length;
+  Object.assign(d,{distance:L-100,speed:55,damage:.45});
+  assert.equal(pitWindow(g).first,2);
+  engineerCall(g);assert.equal(g.message,'');
+  d.distance=L+100;d.completed=1;g.clock+=2;
+  engineerCall(g);assert.match(g.message,/repairs/);
+  d.distance=2*L-100;assert.equal(pitAdvice(g),'');
+});
+
+test('The leader taking the flag ends pit windows for lapped drivers',()=>{
+  const g=race(1,'MEDIUM',3),d=g.player,L=g.track.length;
+  Object.assign(d,{distance:1.45*L,completed:1,damage:.45});
+  assert.equal(pitWindow(g).first,2);
+  g.chequered=true;
+  assert.equal(pitAdvice(g),'');
+  engineerCall(g);assert.equal(g.message,'');
+  d.distance=2*L-100;g.requestPit();
+  assert.equal(pitAdvice(g),'');
+});
+
 test('The same compound and Monaco rules drive the pit notice and time penalties',()=>{
   const g=race(8),d=g.player;
   assert.equal(stopsRequired(g,d),2);d.used.add('HARD');d.stops++;
