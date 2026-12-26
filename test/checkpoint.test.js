@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {IDBFactory} from 'fake-indexeddb';
+import {forceCloseDatabase} from 'fake-indexeddb';
 import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
 import {Circuit} from '../src/circuit.ts';
 import {captureGame,restoreGame,restoreSession,validateCheckpoint} from '../src/checkpoint.ts';
@@ -101,6 +102,25 @@ test('Mismatched roster and unknown save versions are rejected',()=>{
   const race=new GrandPrix(track,event);const saved=savedGame(race);
   assert.throws(()=>validateCheckpoint({...saved,version:2}));
   saved.game.cars.pop();assert.throws(()=>restoreGame(race,saved.game));
+});
+
+test('Autosave reconnects after an unexpected database close without losing ownership checks',async()=>{
+  const open=browser(),writer=open(),other=open();
+  const disconnect=async()=>{
+    const db=await writer.open();
+    const closed=new Promise(resolve=>db.addEventListener('close',resolve,{once:true}));
+    forceCloseDatabase(db);
+    await closed;
+  };
+  const record={owner:'driver',sequence:1,snapshot:{lap:1}};
+  await writer.commit(null,record);
+  await disconnect();
+  const next={...record,sequence:2,snapshot:{lap:2}};
+  await writer.commit(record.owner,next);
+  assert.deepEqual(await other.load(),next);
+  await disconnect();
+  await other.commit(record.owner,{...next,owner:'other'});
+  await assert.rejects(writer.commit(record.owner,{...next,sequence:3}),SaveConflict);
 });
 
 test('An unavailable final-copy store leaves the durable checkpoint readable',async()=>{

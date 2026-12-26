@@ -35,6 +35,8 @@ export class RaceStore{
       request.onsuccess=()=>{
         const db=request.result;
         if(blocked){db.close();return;}
+        // An unexpected close invalidates the cached handle for every later autosave.
+        db.onclose=()=>{this.connection=null;};
         db.onversionchange=()=>{db.close();this.connection=null;};
         resolve(db);
       };
