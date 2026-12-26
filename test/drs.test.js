@@ -60,6 +60,19 @@ test('One Melbourne reading covers the pit straight and the following straight e
   c.pit={};updateWing(resumed);assert(!resumed.drsReady);
 });
 
+test('Backing over a detector makes the next forward crossing replace the old DRS reading',()=>{
+  const g=create(),d=g.player,beam=L+track.detectors[0].at;
+  crossing(g,g.ai[0],beam,127);crossing(g,d,beam,127.8);
+  assert(d.drsGrants[1]>0);
+  Object.assign(d,{oldDistance:beam+.02,distance:beam-.02,reverse:true});
+  detect(g,.01);
+  d.reverse=false;
+  crossing(g,d,beam,135);
+  assert.deepEqual(d.drsGrants.slice(1,3),[-1,-1]);
+  crossing(g,g.ai[1],beam,135.8);
+  assert(g.ai[1].drsGrants[1]>0);
+});
+
 test('Closing up after missing detection by one millisecond cannot unlock the wing',()=>{
   const g=create(),d=g.player,r=g.ai[0],beam=track.detectors[0].at+L;
   crossing(g,r,beam,127);crossing(g,d,beam,128.001);
