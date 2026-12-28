@@ -25,6 +25,16 @@ import {resumeStart,launchPending} from './launch.ts';
 import {TouchControls} from './touch-controls.ts';
 import {WheelInput,controllers,wheelLabel,type WheelAction} from './wheel-input.ts';
 export {audio};
+
+function resizeMap(){
+  const canvas=$('raceMap');
+  if(!canvas.clientWidth)return;
+  const density=clamp(Math.ceil(canvas.clientWidth*(window.devicePixelRatio||1)/320),1,4);
+  if(canvas.width!==320*density){
+    canvas.width=320*density;canvas.height=198*density;
+  }
+}
+
 const keyFor:Record<string,string>={ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',ArrowUp:'throttle',KeyW:'throttle',ArrowDown:'brake',KeyS:'brake',ShiftLeft:'boost',ShiftRight:'boost',Space:'drs',KeyC:'mirrors'};
 // Virtual keyboards may send a key without a physical scan code.
 function driveKey({code,key}:KeyboardEvent){
@@ -184,6 +194,7 @@ export class Session{
     this.compact=this.display!=='full';
     $('race').classList.toggle('compact',this.compact);
     $('race').classList.toggle('wheel-only',this.display==='wheel');this.hudAfter=0;
+    resizeMap();
   }
   offerReplay(){offerReplay(this);}
   // A retry reuses the circuit, GPU resources and save owner. Only the
@@ -223,7 +234,7 @@ export class Session{
   resize(){
     if(this.recovering)return;
     const w=$('race').clientWidth,h=$('race').clientHeight;
-    if(w&&h){this.world.resize(w,h);this.cockpit.resize(w,h);}
+    if(w&&h){this.world.resize(w,h);this.cockpit.resize(w,h);resizeMap();}
   }
   inputs(){
     const held=this.heldActions;

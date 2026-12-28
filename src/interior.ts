@@ -169,7 +169,7 @@ export class Interior{
       return geometry.attributes.position;
     };
     layer('CELL',rig.cell);
-    this.arms=[layer('SLEEVE',rig.suit,strip(sections)),layer('SLEEVE',rig.suit,strip(sections))];
+    this.arms=rig.suits.map(suit=>layer('SLEEVE',suit,strip(sections)));
     layer('WHEEL',rig.wheel);
   }
   draw(world:World,d:PlayerCar,eye:DriverView,rig:Cockpit,light:number){

@@ -178,13 +178,15 @@ export class Circuit {
   }
   drawMap(canvas:HTMLCanvasElement,distance:number|null=null,color='#d6ff38',rivals:MapCar[]=[],drs=false) {
     const ctx=canvas.getContext('2d')!,[x0,z0,x1,z1]=this.bounds;
-    const w=canvas.width,h=canvas.height,pad=13,scale=Math.min((w-pad*2)/(x1-x0),(h-pad*2)/(z1-z0));
+    // Keep strokes, markers and the cached outline in the same logical units.
+    const w=320,h=198,pad=13,scale=Math.min((w-pad*2)/(x1-x0),(h-pad*2)/(z1-z0));
     const x=(p:number)=>(p-x0)*scale+(w-(x1-x0)*scale)/2,z=(p:number)=>(p-z0)*scale+(h-(z1-z0)*scale)/2;
     const tint=distance===null?color:'#f2f3e4';
     let cache=this.mapCache.get(canvas);
-    if(!cache||cache.tint!==tint||cache.drs!==drs||cache.layer.width!==w||cache.layer.height!==h){
-      const layer=document.createElement('canvas');layer.width=w;layer.height=h;
+    if(!cache||cache.tint!==tint||cache.drs!==drs||cache.layer.width!==canvas.width||cache.layer.height!==canvas.height){
+      const layer=document.createElement('canvas');layer.width=canvas.width;layer.height=canvas.height;
       const line=layer.getContext('2d')!;
+      line.scale(canvas.width/w,canvas.height/h);
       line.lineJoin='round';line.lineCap='round';line.beginPath();
       for(let i=0;i<this.points.length;i+=4){
         const p=this.points[i];
@@ -214,7 +216,8 @@ export class Circuit {
       }
       cache={layer,tint,drs};this.mapCache.set(canvas,cache);
     }
-    ctx.clearRect(0,0,w,h);ctx.drawImage(cache.layer,0,0);
+    ctx.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+    ctx.clearRect(0,0,w,h);ctx.drawImage(cache.layer,0,0,w,h);
     ctx.strokeStyle='#101723';ctx.lineWidth=1.8;
     for(const car of rivals){
       const p=this.points[Math.floor(wrap(car.distance,this.length)/this.step)%this.points.length];

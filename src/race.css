@@ -17,7 +17,7 @@
 #race.mirror-check :is(#keys,.perf){display:none}
 #race.wheel-only .telemetry,#race.compact :is(.keyhint,#hudVenue,.telemetry .status){display:none}
 #race.compact .telemetry{min-width:0;padding:5px}
-#race.compact .telemetry canvas{width:clamp(88px,14vw,120px);height:auto}
+#race.compact .telemetry canvas{width:clamp(88px,14vw,120px);max-width:100%;height:auto}
 #race .hud,#radio,#keys,.perf,.keyhint,#brakeCue,#traffic,#startLights{position:absolute;z-index:1;pointer-events:none}
 .hud,#radio,#keys,.race-actions button,#coach,#startLights,#brakeCue,.perf,.keyhint{background:var(--glass);border:var(--rim);border-radius:5px;box-shadow:0 3px 14px #0407122e}
 .hud{font-family:var(--display);font-variant-numeric:tabular-nums}
@@ -51,7 +51,11 @@
 .perf:empty,#radio:empty{display:none}
 .telemetry,.dash{bottom:var(--bottom);padding:11px 13px}
 .telemetry{left:var(--edge);min-width:176px}
-.telemetry canvas{width:152px;height:94px;display:block}
+.telemetry canvas{width:clamp(160px,min(18vw,32vh),640px);height:auto;display:block}
+@media(min-width:876px) and (min-height:581px){
+ #race.compact .telemetry canvas{width:clamp(134px,min(14vw,25vh),500px)}
+ .telemetry .status span{font-size:clamp(11px,.85vw,22px)}
+}
 #hudVenue{margin:5px 0;color:white;font:italic 700 14px/1.15 var(--display);letter-spacing:.02em}
 .telemetry .status{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;letter-spacing:.025em}
 #tyres:before{content:'';display:inline-block;width:.53em;height:.53em;border:2px solid var(--tyre);border-radius:50%;vertical-align:-.05em;margin-right:6px}

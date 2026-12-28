@@ -147,6 +147,20 @@ test('Polling a missing driving pad pauses once even with a spare connected',t=>
   assert(!s.paused);
 });
 
+test('Race map scales its backing store on resize and HUD changes, including high DPI',t=>{
+  const s=setup(t),map=element('raceMap'),width=map.clientWidth;
+  t.after(()=>{map.clientWidth=width;delete window.devicePixelRatio;});
+  window.devicePixelRatio=2;
+  map.clientWidth=461;s.resize();
+  assert.deepEqual([map.width,map.height],[960,594]);
+  map.clientWidth=191;s.setHud('compact');
+  assert.deepEqual([map.width,map.height],[640,396]);
+  map.clientWidth=0;s.setHud('wheel');
+  assert.equal(map.width,640);
+  map.clientWidth=114;s.setHud('full');
+  assert.deepEqual([map.width,map.height],[320,198]);
+});
+
 test('Full and Compact refresh the circuit map after HUD changes, including a return from Wheel only',t=>{
   const s=setup(t),draw=t.mock.method(track,'drawMap',()=>{});
   for(const id of ['energy','tyres'])element(id).style={setProperty(){}};
