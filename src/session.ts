@@ -347,7 +347,7 @@ export class Session{
       if(this.triggers)mix.triggers=this.triggers.update(d,dt);
       if(now>=this.shakeAfter){rumble(this.pad,mix);this.shakeAfter=now+33;}
     }
-    if(now>=this.hudAfter||this.lastLights!==this.game.lights||this.lastClutch!==live.clutchHeld){
+    if(now>=this.hudAfter||this.lastLights!==this.game.lights||this.lastClutch!==live.clutchHeld||this.game.state==='finished'){
       const button=this.wheelButtons&&this.wheel.profile?.buttons.drs;
       const clutch=button?'Button '+(button.index+1):input.device==='pad'?padLabels(input.family).east:input.device==='touch'?'Clutch':'Space';
       updateHud(this,clutch);if(!this.world.mirrors)updateMirrors(this.game,d,this.checking);

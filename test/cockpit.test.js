@@ -4,14 +4,49 @@ import * as T from 'three';
 import {readFileSync} from 'node:fs';
 import {Circuit} from '../src/circuit.ts';
 import {Surface} from '../src/track-mesh.ts';
-import {GrandPrix,setupCircuit} from '../src/racing.ts';
+import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
 import {readings} from '../src/instruments.ts';
+import {armPose} from '../src/cockpit.ts';
 import {Replay} from '../src/replay.ts';
 import {lightingPlan} from '../src/floodlights.ts';
 import {rivalRide} from '../src/suspension.ts';
 
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
+
+test('Steering lock moves the elbows continuously without stretching either arm or slipping off the wheel',()=>{
+  for(const side of [-1,1]){
+    const resting=armPose(side,0);
+    let last;
+    for(let i=-192;i<=192;i++){
+      const angle=i/100,{shoulder,elbow,wrist}=armPose(side,angle);
+      assert.deepEqual(shoulder,resting.shoulder);
+      assert(Math.abs(wrist.distanceTo(elbow)-555)<1e-8);
+      assert(Math.abs(elbow.distanceTo(shoulder)-630)<1e-8);
+      const cuff=resting.wrist.clone().applyAxisAngle(new T.Vector3(0,0,1),angle);
+      assert(wrist.distanceTo(cuff)<1e-8);
+      assert(elbow.y>wrist.y&&elbow.z>0&&elbow.z<shoulder.z);
+      if(last)assert(elbow.distanceTo(last)<6);
+      last=elbow;
+    }
+  }
+});
+
+test('Digital countersteer limits hand speed, direct rims retain their ratio and replay preserves both',()=>{
+  const g=new GrandPrix(track,event),d=g.player,s=d.suspension,r=new Replay();
+  g.state='race';
+  d.delta=.4;s.step(d,STEP);
+  assert.equal(s.steerAngle,.4);assert.equal(s.handwheelAngle,12*STEP);
+  r.record(g);
+  d.delta=-.4;s.step(d,STEP);
+  assert.equal(s.handwheelAngle,0);
+  d.directWheel=true;d.delta=-.2;s.step(d,STEP);
+  assert.equal(s.handwheelAngle,-.96);
+  g.raceTime=1;r.record(g);
+  const scene=r.scene(g);
+  assert.equal(r.seek(scene,0).suspension.handwheelAngle,12*STEP);
+  assert.equal(r.seek(scene,1).suspension.handwheelAngle,-.96);
+});
 
 test('Rival suspension separates brake dive from contact height and steers the inside wheel further',()=>{
   const f={curvature:.025},car={speed:31,distance:53,offset:0,pitchLoad:0};

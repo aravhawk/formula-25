@@ -5,7 +5,8 @@ import {Circuit} from '../src/circuit.ts';
 import {GrandPrix,FlyingLap,setupCircuit,STEP} from '../src/racing.ts';
 import {captureGame,restoreGame} from '../src/checkpoint.ts';
 import {recordCrossing,recordSectors,interval,bestLap,targetAt,qualifyingBest,qualifyingField} from '../src/timing.ts';
-import {comparison} from '../src/hud.ts';
+import {comparison,raceNotice} from '../src/hud.ts';
+import {maxComparison,finishExplanation} from '../src/engineer.ts';
 import {readings} from '../src/instruments.ts';
 import {reviewTrace} from '../src/lap-review.ts';
 import {Replay} from '../src/replay.ts';
@@ -15,6 +16,58 @@ import {control} from './driver.js';
 const json=name=>JSON.parse(readFileSync(new URL('../public/season/'+name+'.json',import.meta.url)));
 const event=json('calendar')[0],track=setupCircuit(new Circuit(json('01')),event);
 const create=()=>new GrandPrix(track,event,3,'race',2);
+
+test('The Verstappen delta uses the actual 2025 qualifying time, including circuits built from practice laps',()=>{
+  const times=json('qualifying');
+  for(const race of json('calendar')){
+    const raw=times[race.round-1];
+    assert.match(maxComparison(raw,raw.VER+1.234),/\+1\.234 s/);
+    assert.match(maxComparison(raw,raw.VER-.45),/−0\.450 s/);
+    assert.match(maxComparison(raw,raw.VER-.0001),/Equal/);
+    assert.doesNotMatch(maxComparison(raw,Infinity),/Your lap|Infinity/);
+  }
+  assert.match(maxComparison(times[21],94.105),/1:48\.257/);
+  assert.equal(maxComparison({},92),'');
+});
+
+test('A pass between AI decisions reaches the wheel, replay and timing on that same step',()=>{
+  const g=create(),d=g.player,r=g.ai[0];
+  g.players=[r,d];g.ai=[r];g.order=g.players.slice();
+  g.state='race';g.raceTime=10;g.tactics=.08;
+  Object.assign(d,{distance:100,offset:-2,speed:60});
+  Object.assign(r,{distance:100.1,offset:2,speed:30});
+  g.tick(STEP);
+  assert(g.tactics>0&&d.distance>r.distance);
+  assert.equal(g.order[0],d);
+  assert.equal(timingRows(g)[0].car,d);
+  assert.equal(comparison(g).label,'Race leader');
+  assert.equal(readings(d,g,0)[4],'P1  L1');
+  const replay=new Replay();replay.record(g);assert.equal(replay.at(0).position,1);
+  const saved=structuredClone(captureGame(g));
+  saved.order.reverse();
+  restoreGame(g,saved);
+  assert.equal(g.order[0],d,'an older save cannot restore a stale position');
+});
+
+test('A clean P2 stays P2, while a five-second penalty explains P2 to P14 in a close field',()=>{
+  const g=create(),d=g.player,L=track.length;
+  g.state='finished';g.chequered=true;
+  for(const [i,car] of g.ai.entries()){
+    Object.assign(car,{distance:3*L+600-i*10,completed:3,finishTime:i===0?259:260+i*.4});
+  }
+  Object.assign(d,{distance:3*L+.01,completed:3,finishTime:260});
+  g.settle();
+  assert.equal(g.order[1],d);
+  assert.equal(finishExplanation(g,2),'');
+  d.penalties=5;g.warnings=4;
+  assert.equal(raceNotice(g),'Penalty +5s');
+  g.settle();
+  assert.equal(g.order[13],d);
+  assert.equal(timingRows(g)[13].car,d);
+  assert.match(finishExplanation(g,14),/P2 at the line · Track limits \+5 s · Classified P14/);
+  g.ai[13].finishTime=265;g.ai[13].distance=4*L;
+  assert.equal(g.classification()[13].id,d.id,'cool-down distance cannot break a timing tie');
+});
 
 test('The qualifying target agrees on the wheel, in the splits and in replay telemetry in all weather',()=>{
   for(const weather of ['dry','damp','rain','clearing']){

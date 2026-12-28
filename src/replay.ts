@@ -13,7 +13,7 @@ import {treadVelocity,WHEEL_RADIUS} from './suspension.ts';
 const HZ=30;
 const chassis=['distance','offset','speed','longitudinalG','hit','harvestKW','wingOpen','turnRate','pitchLoad'] as const;
 const driver=['throttle','braking','fuel','deployed','harvested','engineRPM','rpm','shiftCut','energy','damage','lateralG','yawRate','slip','slipR','wheelspin'] as const;
-const ride=['pitch','roll','heave','steerAngle','brakeHeat'] as const;
+const ride=['pitch','roll','heave','steerAngle','handwheelAngle','brakeHeat'] as const;
 
 type Channels<K extends readonly string[]>=Record<K[number],number>;
 type Pose=Channels<typeof chassis> & {
@@ -59,7 +59,7 @@ export type PlaybackScene=GrandPrix & {
 };
 
 const copy=<K extends string>(out:Record<K,number>,source:Partial<Record<K,number>>,keys:readonly K[])=>{for(const key of keys)out[key]=source[key]||0;};
-const lerp=(a:number,b:number,u:number)=>a+(b-a)*u;
+const lerp=(a:number,b:number,u:number)=>u===1?b:a+(b-a)*u;
 const mix=<K extends string>(out:Partial<Record<K,number>>,a:Record<K,number>,b:Record<K,number>,u:number,keys:readonly K[])=>{for(const key of keys)out[key]=lerp(a[key],b[key],u);};
 
 function makeFrame(game:GrandPrix){

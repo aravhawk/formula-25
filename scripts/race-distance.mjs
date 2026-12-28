@@ -44,7 +44,13 @@ for(const event of events){
     vmax=Math.max(vmax,player.speed);
   }
   assert.equal(race.state,'finished',event.city+' timed out');
+  const atLine=race.order.indexOf(player)+1;
   race.settle();
+  const raw=players.slice().sort((a,b)=>b.completed-a.completed||a.finishTime-b.finishTime||a.slot-b.slot);
+  assert.equal(raw.indexOf(player)+1,atLine,event.city+' changed finishing position after the flag');
+  const results=race.classification();
+  assert.deepEqual(race.order.map(c=>c.id),results.map(r=>r.id));
+  if(!results.some(r=>r.penalty))assert.deepEqual(race.order,raw);
   let completed=0;
   for(const car of players){
     const name=event.city+' '+car.id;
@@ -60,7 +66,7 @@ for(const event of events){
   assert.equal(players.length,20);
   assert.equal(Math.max(...players.map(c=>c.completed)),laps);
   total+=completed;
-  console.log(event.round,event.city,'P'+(race.order.indexOf(player)+1),formatTime(player.finishTime),
+  console.log(event.round,event.city,'P'+atLine+' at flag','P'+(race.order.indexOf(player)+1)+' classified',formatTime(player.finishTime),
     Math.round(3.6*vmax)+' km/h',player.stops+(player.stops===1?' stop':' stops'),Math.round(drs)+' s DRS',
     player.contacts+' barrier hits',pitContact.toFixed(3)+' s pit contact',completed+' laps checked');
 }

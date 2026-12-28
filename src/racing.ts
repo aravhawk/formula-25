@@ -11,11 +11,11 @@ import {tyreMargin} from './tyres.ts';
 import {paceProfile,flyingEntry,cornerMargin,type PaceProfile} from './pace.ts';
 import {conditions,compounds,paceCar,setupFor,treaded,type Setup,type Compound,type Wing} from './setup.ts';
 import {startFuel} from './power-unit.ts';
-import {recordCrossing,recordSectors,interval,runningOrder} from './timing.ts';
+import {recordCrossing,recordSectors,interval,runningOrder,timedDistance} from './timing.ts';
 import {detectorLoops,inZone,detect,allowed,updateWing,wingCountdown,moveFlap} from './drs.ts';
 import {lapValidity,trackLimits,outside,updateIncident,obstruction,beingLapped,updateFlag} from './race-control.ts';
 import {gridStep,holdingClutch,prepareStart,type Launch} from './launch.ts';
-import {engineerCall,stopsRequired} from './strategy.ts';
+import {engineerCall,stopsRequired,STOP_PENALTY} from './strategy.ts';
 
 export type RaceOptions=Partial<Setup> & {manualStart?:boolean};
 export type Difficulty='rookie'|'race'|'expert';
@@ -263,7 +263,6 @@ export class GrandPrix{
   standings(){return this.order;}
   decide(){
     const L=this.track.length,d=this.player;
-    this.order.sort(runningOrder(L));
     assessTraffic(this);
     if(d.pit&&this.state!=='classifying')this.flag='';
     const hazard=this.players.some(c=>c.incident);
@@ -491,8 +490,13 @@ export class GrandPrix{
       }
     }
     if(this.state==='classifying')return;
-    if(this.qualifying)lapValidity(this);else trackLimits(this);
-    if(this.state==='finished')this.decide();
+    if(this.qualifying)lapValidity(this);
+    else{
+      trackLimits(this);
+      // The HUD, wheel and replay sample after physics. An overtake can
+      // happen between AI decisions, including on the last step of a race.
+      this.order.sort(runningOrder(L));
+    }
   }
   brakeAssist(){
     const d=this.player,track=this.track;
@@ -510,18 +514,19 @@ export class GrandPrix{
     if(this.state!=='finished')return;
     // Only the rest of the field continues to the flag. Keep the player's
     // final pose, damage, timers and radio exactly as they crossed the line.
-    const field:GrandPrix=Object.assign(Object.create(this),{state:'classifying',players:this.ai,order:this.ai.slice()});
-    for(let i=0;i<12000&&this.ai.some(c=>c.finishTime===null);i++)field.tick(1/30);
+    const field:GrandPrix=Object.assign(Object.create(this),{state:'classifying',players:this.ai,order:this.ai.slice(),drsLog:this.drsLog?.slice()});
+    for(let i=0;i<400/STEP&&this.ai.some(c=>c.finishTime===null);i++)field.tick(STEP);
     this.order=this.classification().map(row=>this.players.find(c=>c.id===row.id)!);
   }
   classification():Classification[]{
-    // Timed classification at the player's flag. Full-distance races enforce compound changes.
-    const result=this.players.map(c=>{
-      const penalty=(c.penalties||0)+(stopsRequired(this,c)?30:0);
-      const time=(c.finishTime??(this.raceTime+Math.max(0,this.laps*this.track.length-c.distance)/Math.max(28,c.speed)))+penalty;
-      return {id:c.id,name:c.name,team:c.team,time,penalty,laps:c.completed,atFlag:c.finishTime!==null,distance:c.distance};
+    // Start from the order across the line. Stable sorting keeps that order
+    // on equal adjusted times, regardless of movement on the cool-down lap.
+    const result=this.players.slice().sort(runningOrder(this.track.length)).map(c=>{
+      const penalty=(c.penalties||0)+(stopsRequired(this,c)?STOP_PENALTY:0);
+      const time=(c.finishTime??this.raceTime)+penalty;
+      return {id:c.id,name:c.name,team:c.team,time,penalty,laps:c.completed,atFlag:c.finishTime!==null,distance:timedDistance(c,this.track.length)};
     });
-    result.sort((a,b)=>b.laps-a.laps||a.time-b.time||b.distance-a.distance);
+    result.sort((a,b)=>b.laps-a.laps||Number(b.atFlag)-Number(a.atFlag)||(a.atFlag?a.time-b.time:0));
     return result.map((c,i)=>({...c,position:i+1,points:this.event.sprint?Math.max(0,8-i):(points[i]||0)}));
   }
 }

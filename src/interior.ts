@@ -147,7 +147,7 @@ export class Interior{
   night:boolean;
   uniforms:ReturnType<typeof lighting>;
   plane:T.PlaneGeometry;
-  textures:Map<HTMLImageElement,T.Texture>;
+  textures:Map<HTMLImageElement|HTMLCanvasElement,T.Texture>;
   arms:ArmStrip[];
   constructor(world:World,rig:Cockpit,sections:number){
     const event=world.game.event;
@@ -156,7 +156,7 @@ export class Interior{
     this.uniforms=lighting(this.night,event.light==='dusk');
     this.plane=new T.PlaneGeometry(1,1);
     this.textures=new Map();
-    const layer=(name:string,map:HTMLImageElement,geometry:T.BufferGeometry=this.plane)=>{
+    const layer=(name:string,map:HTMLImageElement|HTMLCanvasElement,geometry:T.BufferGeometry=this.plane)=>{
       if(!this.textures.has(map)){
         const t=new T.Texture(map);t.needsUpdate=true;t.anisotropy=4;
         this.textures.set(map,t);

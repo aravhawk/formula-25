@@ -3,10 +3,38 @@ import type {GrandPrix} from './racing.ts';
 import type {Splits} from './field.ts';
 import {compounds,conditions,wings} from './setup.ts';
 import {strategyNote} from './weather.ts';
-import {pitAdvice,stopsRequired} from './strategy.ts';
-import {formatTime} from './data.ts';
+import {pitAdvice,stopsRequired,STOP_PENALTY} from './strategy.ts';
+import {DRIVER,formatTime,type QualifyingTimes} from './data.ts';
 import {signedTime} from './hud.ts';
-import {bestLap} from './timing.ts';
+import {bestLap,runningOrder} from './timing.ts';
+
+// The real qualifying result is independent of the simulated field and
+// of the practice telemetry used to build two of the circuits.
+export function maxComparison(times:QualifyingTimes|undefined,lap?:number,label='Your lap'){
+  const max=times?.[DRIVER.code];
+  if(!max||!Number.isFinite(max))return '';
+  const valid=lap!=null&&Number.isFinite(lap)&&lap>0;
+  const delta=valid?(Math.round(lap*1000)-Math.round(max*1000))/1000:0;
+  return '<p class="max-comparison">Max Verstappen · 2025 qualifying <b>'+formatTime(max)+'</b>'+
+    (valid?'<span>'+label+' <b class="'+(delta<=0?'gain':'loss')+'">'+(delta===0?'Equal':signedTime(delta)+' s')+'</b></span>':'')+'</p>';
+}
+
+function penalties(game:GrandPrix){
+  const jump=game.launch?.jumped?5:0,limits=game.player.penalties-jump;
+  return [jump?'Jump start +5 s':'',limits>0?'Track limits +'+limits+' s':''].filter(Boolean);
+}
+
+export function finishExplanation(game:GrandPrix,position:number){
+  const d=game.player,order=game.players.slice().sort(runningOrder(game.track.length));
+  const crossed=order.indexOf(d)+1,reasons=penalties(game);
+  if(stopsRequired(game,d)){
+    const rule=game.event.round===8&&d.stops<2?'Missed mandatory stop':'Missing compound change';
+    reasons.push(rule+' +'+STOP_PENALTY+' s');
+  }
+  if(crossed!==position&&!reasons.length)reasons.push('Rival penalties');
+  if(!reasons.length)return '';
+  return '<p class="sheet-text">P'+crossed+' at the line · '+reasons.join(' · ')+' · Classified P'+position+'</p>';
+}
 
 const stat=(key:string,value:string)=>'<div><dt>'+key+'</dt><dd>'+value+'</dd></div>';
 const sector=(value:number|null,i:number,delta:Splits)=>{
@@ -38,10 +66,9 @@ export function report(game:GrandPrix){
     '<div class="corners">'+wheels.map((_,i)=>corner(d,i)).join('')+'</div>'+
     (game.drying?'<p class="strategy">'+strategyNote(game)+'</p>':'')+
     (advice?'<p class="strategy">'+advice+'</p>':'')+
-    (game.warnings?'<p class="strategy">Track limits · '+game.warnings+' infringement'+(game.warnings===1?'':'s')+
-      (d.penalties?' · +'+d.penalties+' s':'')+'</p>':'')+
-    (d.penalties&&!game.warnings?'<p class="strategy">Time penalty · +'+d.penalties+' s</p>':'')+
-    (rule?'<p class="strategy">'+rule+'</p>':'')+
+    (game.warnings?'<p class="strategy">Track limits · '+game.warnings+' infringement'+(game.warnings===1?'':'s')+'</p>':'')+
+    (d.penalties?'<p class="strategy">'+penalties(game).join(' · ')+'</p>':'')+
+    (rule?'<p class="strategy">'+rule+' · +'+STOP_PENALTY+' s if unmet</p>':'')+
     '<div class="summary"><h3>Timing</h3><span>'+(game.targetTime?'P1 target '+formatTime(game.targetTime):
       game.trial&&game.ghost?'Personal best '+formatTime(game.ghost.time):
       d.lapTimes.length?'Best lap '+formatTime(bestLap(d)):'Elapsed '+formatTime(game.raceTime))+'</span></div>'+

@@ -1,3 +1,4 @@
+import {Vector3} from 'three';
 import type {PlayerCar} from './field.ts';
 import type {DriverView} from './driver-view.ts';
 import type {GrandPrix} from './racing.ts';
@@ -19,6 +20,20 @@ async function artwork(name:string){
   img.src=assetUrl(name);
   await img.decode();
   return img;
+}
+
+// The photographed cuffs flare out at the bottom. Round just that edge
+// so each glove can pivot over the wrist without exposing a pointed flap.
+function handwheel(image:HTMLImageElement){
+  const canvas=document.createElement('canvas');
+  canvas.width=image.width;canvas.height=image.height;
+  const c=canvas.getContext('2d')!;
+  c.scale(canvas.width/768,canvas.height/314);
+  c.moveTo(0,0);c.lineTo(768,0);c.lineTo(768,199);c.lineTo(741,199);
+  c.bezierCurveTo(736,283,622,279,619,202);c.lineTo(619,314);
+  c.lineTo(149,314);c.lineTo(149,202);c.bezierCurveTo(146,279,32,283,27,199);
+  c.lineTo(0,199);c.closePath();c.clip();c.drawImage(image,0,0,768,314);
+  return canvas;
 }
 
 // Map a horizontal UV strip onto the two triangles between adjacent arm joints.
@@ -43,25 +58,39 @@ function fabric(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,lo:Joint,h
   }
 }
 
+// Wheel artwork units, with depth increasing towards the driver. The elbow
+// lies on the circle where the two fixed-length bones can meet. Bias it
+// down and out from the seat, opening out as the hand rises.
+export function armPose(side:number,angle:number){
+  const c=Math.cos(angle),s=Math.sin(angle);
+  const wrist=new Vector3(side*302*c-78*s,side*302*s+78*c,0);
+  const shoulder=new Vector3(side*340,315,780);
+  const forearm=555,upper=630;
+  const axis=shoulder.clone().sub(wrist),reach=axis.length();
+  axis.normalize();
+  const pole=new Vector3(side*(.32-wrist.y*.0016),1,.1);
+  pole.addScaledVector(axis,-pole.dot(axis)).normalize();
+  const along=(reach*reach+forearm*forearm-upper*upper)/(2*reach);
+  const radius=Math.sqrt(Math.max(0,forearm*forearm-along*along));
+  const elbow=wrist.clone().addScaledVector(axis,along).addScaledVector(pole,radius);
+  return {wrist,elbow,shoulder};
+}
+
 function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:number,angle:number,bottom:number,strip?:ArmStrip){
-  const co=Math.cos(angle),si=Math.sin(angle);
-  // The wrist lives inside the glove cuff. The elbow stays beside the driver's seat.
-  const dx=side*305,dy=119;
-  const wx=HUB_X+dx*co-dy*si,wy=HUB_Y+dx*si+dy*co;
-  const ex=HUB_X+side*442,ey=Math.max(bottom+165,wy+150);
-  const reach=clamp((ey-wy)*.46,80,220);
-  const tx=side*.25*co-.968*si,ty=side*.25*si+.968*co;
-  const bx=wx+reach*tx,by=wy+reach*ty;
-  const cx=ex-side*28,cy=ey-Math.min(185,(ey-wy)*.38);
+  const {wrist,elbow,shoulder}=armPose(side,angle);
+  // Project both rigid segments from the same eye, independent of the
+  // screen crop. Only the raised elbow comes into view at deep lock.
+  const project=(p:Vector3)=>p.multiplyScalar(1/(1-p.z/1700));
+  project(elbow);project(shoulder);
+  const dx=elbow.x-wrist.x,dy=elbow.y-wrist.y,length=Math.hypot(dx,dy);
+  const elbowRow=8;
   let previous;
   for(let i=0;i<=sections;i++){
-    const t=i/sections,u=1-t;
-    const x=u*u*u*wx+3*u*u*t*bx+3*u*t*t*cx+t*t*t*ex;
-    const y=u*u*u*wy+3*u*u*t*by+3*u*t*t*cy+t*t*t*ey;
-    const vx=u*u*(bx-wx)+2*t*u*(cx-bx)+t*t*(ex-cx);
-    const vy=u*u*(by-wy)+2*t*u*(cy-by)+t*t*(ey-cy);
-    const half=(46+11*Math.min(1,t*5)+24*Math.sin(t*Math.PI*.55))/Math.max(.01,Math.hypot(vx,vy));
-    const joint={left:{x:x-vy*half,y:y+vx*half},right:{x:x+vy*half,y:y-vx*half}};
+    const t=Math.min(1,i/elbowRow),u=Math.max(0,(i-elbowRow)/(sections-elbowRow));
+    const x=HUB_X+wrist.x+t*dx+u*(shoulder.x-elbow.x);
+    const y=HUB_Y+wrist.y+t*dy+u*(shoulder.y-elbow.y);
+    const half=(45+24*Math.sin(t*Math.PI*.5)+10*u)/length;
+    const joint={left:{x:x-dy*half,y:y+dx*half},right:{x:x+dy*half,y:y-dx*half}};
     if(strip){
       strip.setXYZ(i*2,joint.left.x-HUB_X,joint.left.y-HUB_Y,0);
       strip.setXYZ(i*2+1,joint.right.x-HUB_X,joint.right.y-HUB_Y,0);
@@ -75,7 +104,7 @@ function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:numbe
 export class Cockpit {
   suit:HTMLImageElement;
   cell:HTMLImageElement;
-  wheel:HTMLImageElement;
+  wheel:HTMLCanvasElement;
   root:HTMLElement;
   canvas:HTMLCanvasElement;
   ctx:CanvasRenderingContext2D;
@@ -98,15 +127,15 @@ export class Cockpit {
     return new Cockpit(wheel,suit,cell);
   }
   constructor(wheel:HTMLImageElement,suit:HTMLImageElement,cell:HTMLImageElement){
-    this.suit=suit;this.cell=cell;this.wheel=wheel;
+    this.suit=suit;this.cell=cell;this.wheel=handwheel(wheel);
     this.root=$('cockpit');
     this.root.style.transform='';
     this.canvas=$('driverRig');
     this.ctx=this.canvas.getContext('2d',{willReadFrequently:true})!;
     this.hub=$('wheelAssembly');
     this.setPage(0);
-    this.hub.style.backgroundImage='url("'+wheel.src+'")';
-    this.display=this.hub.querySelector('canvas')!.getContext('2d',{willReadFrequently:true})!;
+    this.hub.replaceChildren(this.wheel,$('wheelPage'));
+    this.display=$('wheelPage').querySelector('canvas')!.getContext('2d',{willReadFrequently:true})!;
   }
   setPage(page:number){
     this.page=page;
@@ -132,8 +161,7 @@ export class Cockpit {
       this.soft=$('race').classList.contains('soft-halo');
       this.gpu=gpu;this.angle=Infinity;
     }
-    const angle=d.directWheel?1.92*clamp(d.suspension.steerAngle/.40,-1,1):
-      1.92*Math.tanh(d.suspension.steerAngle*9.2/1.92);
+    const angle=d.suspension.handwheelAngle;
     const pose=readings(d,game,this.page);
     // The lightweight cockpit uses CSS artwork instead of a texture with
     // clamped borders. Allow for head travel at the edges of the screen.
