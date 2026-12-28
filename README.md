@@ -105,7 +105,7 @@ The onboard audio is synthesised. Two pressure waveforms model the intake and ex
 ### Reading the cockpit
 
 - The wheel cycles between driving data, four tyre readings and strategy. The three HUD levels are Full, Compact and Wheel only. The last leaves the wheel, start lights, radio and touch controls available.
-- The map marks your car with a red arrow, rivals in team colours, sector lines in yellow and dry DRS zones in green. Side arrows turn yellow as a rival closes and red when you overlap. Hold the mirror control to see the gap behind.
+- Full and Compact show the circuit map. Press V or D-pad right to bring it back from Wheel only. The map marks your car with a red arrow, rivals in team colours, sector lines in yellow and dry DRS zones in green. Side arrows turn yellow as a rival closes and red when you overlap. Hold the mirror control to see the gap behind.
 - The coloured line and braking cue account for the car setup, fuel, track conditions, tyre wear, damage and dirty air. Leave space around slower cars. Pause for four tyre and brake temperatures, remaining tyre life, wing condition, fuel, charge, sector times and pit advice.
 - Braking and lifting recover energy. Use ERS on exits and straights. The simulation allows 4 MJ of deployment and 2 MJ of recovery per lap, with a 120 kW motor. In a dry race, cross the [detection point](scripts/drs.md) within one second of the car ahead to earn DRS from lap two. A single reading can unlock two straights. Watch the wheel for the distance to activation and listen for the tone, then hold DRS. Braking closes the flap. Flying laps allow free use in dry zones.
 - A yellow signal warns of a slow car ahead. Leave room and slow down. Green marks a clear track. A blue signal asks you to let a faster car lap you. Repeated unexcused cuts add five seconds on the fourth infringement and every third one thereafter.
@@ -116,11 +116,14 @@ Choose a **Single race** or a saved **Championship**. Pick one lap, three laps, 
 
 Use the recorded grid or select **Qualify**. The fastest simulated rival sets the P1 target. The wheel and HUD compare your time with that target at the same point on the circuit. A negative gap means you are ahead. Check your three sector gaps after the lap and choose **Another lap** to try again. Your best valid attempt in that session sets your grid position. With no valid time you can retry or start at the back.
 
+The pause menu and results also show Max Verstappen’s fastest recorded 2025 Grand Prix qualifying time at that circuit. Compare your valid flying lap or your best race lap with that time. A negative difference means you were faster. This benchmark stays fixed across difficulty levels and weather settings.
+
 **Car setup** lets you choose starting tyres, front brake bias and a low-drag, balanced or high-downforce wing. Qualifying uses soft tyres in the dry and the recommended treaded tyre in rain. Your selected race tyres are kept for the grid.
 
 - Soft, medium and hard slicks trade peak grip for longevity. Use intermediates in light rain and full wets in heavy rain. In Clearing, the rain eases, the racing line dries first and the edges stay slippery longer. The engineer estimates when slicks will be faster. DRS returns when the track dries.
 - Select the next compound, then call the pit before the entry. A late call rolls to the next lap when possible. Entry, the 80 km/h limiter, tyre changes, wing repairs and release into traffic are automatic. Manual shifting resumes after service. The suggested window changes with tyre wear, damage, weather and the compound selected for the next stint.
 - Full Grands Prix require a compound change if you run only slicks. Full Monaco races also require two stops. The game adds 30 seconds at classification for an unmet strategy requirement.
+- Your live position follows the order on track. Full and Compact show time penalties and outstanding tyre requirements beside your position. When penalties affect the result, the finish screen shows your position at the line, the time added and your classified position.
 - Open **Race timing** from pause or the results. Compare gaps to the leader, intervals to the car ahead, places gained, tyre age in laps, stops and best times. Select any driver for their lap history, then a lap to compare sectors. Purple marks the fastest lap in the field. A cut lap still counts toward race distance but cannot set the fastest time.
 
 ### Time trial and replay

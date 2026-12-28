@@ -5,6 +5,7 @@ import {Circuit} from '../src/circuit.ts';
 import {GrandPrix,setupCircuit} from '../src/racing.ts';
 import {World} from '../src/world.ts';
 import {dualsense} from '../src/dualsense.ts';
+import {updateHud} from '../src/hud.ts';
 
 // A controllable animation queue and delayed renderer keep the lifecycle
 // tests independent of display cadence and GPU availability.
@@ -144,6 +145,25 @@ test('Polling a missing driving pad pauses once even with a spare connected',t=>
   assert.equal(s.inputs().steer,0);
   window.dispatchEvent(Object.assign(new Event('gamepaddisconnected'),{gamepad:driver}));
   assert(!s.paused);
+});
+
+test('Full and Compact refresh the circuit map after HUD changes, including a return from Wheel only',t=>{
+  const s=setup(t),draw=t.mock.method(track,'drawMap',()=>{});
+  for(const id of ['energy','tyres'])element(id).style={setProperty(){}};
+  for(const id of ['sectorBars','traffic','startLights'])element(id).children=Array.from({length:5},()=>new Element());
+  s.game.state='race';
+  for(const [i,display] of ['full','compact','wheel','full'].entries()){
+    assert.equal(s.display,display);
+    s.game.player.distance=100*i;
+    updateHud(s,'Space');
+    assert.equal(draw.mock.callCount(),[1,2,2,3][i]);
+    if(display!=='wheel'){
+      const [canvas,distance,,cars]=draw.mock.calls.at(-1).arguments;
+      assert.equal(canvas,element('raceMap'));
+      assert.equal(distance,100*i);assert.equal(cars,s.game.ai);
+    }
+    s.cycleHud();
+  }
 });
 
 test('Keyboard activation shifts once and a pointer click does not shift twice',t=>{

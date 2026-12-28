@@ -50,6 +50,7 @@ export class Suspension {
   roll=0;
   heave=0;
   steerAngle=0;
+  handwheelAngle=0;
   readonly rotation=new Float64Array(4);
   brakeHeat=0;
   verticalG=0;
@@ -86,6 +87,15 @@ export class Suspension {
     this.pitch=Math.atan2(fl+fr-rl-rr,2*WHEELBASE);
     this.roll=Math.atan2(fr+rr-fl-rl,4*HALF_TRACK);
     this.steerAngle=clamp(drive.delta||0,-.5,.5);
+    // Assist corrections and digital taps can ask for full lock in one
+    // step. Limit hand speed without delaying the actual tyre response.
+    // A calibrated rim already follows the driver's hands directly.
+    const lock=1.92;
+    if(drive.directWheel)this.handwheelAngle=lock*clamp(this.steerAngle/.40,-1,1);
+    else{
+      const target=lock*Math.tanh(this.steerAngle*9.2/lock);
+      this.handwheelAngle+=clamp(target-this.handwheelAngle,-12*dt,12*dt);
+    }
     for(let wheel=0;wheel<4;wheel++){
       const tread=treadVelocity(drive,this.steerAngle,wheel);
       this.rotation[wheel]=(this.rotation[wheel]-tread*dt/WHEEL_RADIUS)%(2*Math.PI);

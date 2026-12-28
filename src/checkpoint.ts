@@ -3,6 +3,7 @@ import type {Drive} from './physics.ts';
 import type {Session} from './session.ts';
 import type {GrandPrix,Difficulty} from './racing.ts';
 import {STEP} from './racing.ts';
+import {runningOrder} from './timing.ts';
 import {RB21} from './data.ts';
 // Keep identities and immutable circuit geometry in the running simulation. IndexedDB
 // preserves Sets, typed arrays and non-finite sector times through structured cloning.
@@ -99,6 +100,8 @@ export function restoreGame(game:GrandPrix,saved:GameSnapshot){
   if(game.drying)updateWeather(game,true);
   game.drsZone=game.track.zones[saved.zone];
   game.order=saved.order.map(id=>roster.get(id)!);
+  // Older saves sampled positions before the last group of physics steps.
+  if(game.state==='race')game.order.sort(runningOrder(game.track.length));
 }
 
 export function captureSession(session:Session,setup:SessionSetup){

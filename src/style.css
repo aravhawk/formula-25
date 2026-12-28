@@ -204,6 +204,9 @@ p.caution{color:#ffc07a}
 .lap-result{display:flex;flex-direction:column;gap:10px;border-block:1px solid var(--line);padding:20px 0}
 .lap-result b{font:italic 800 clamp(42px,6vw,64px)/1 var(--display);font-variant-numeric:tabular-nums}
 .lap-result span{color:#d1dbe4}
+.max-comparison{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px;margin:12px 0;padding:10px 12px;border-left:3px solid #659cff;background:#86acff0d;color:#c9cfd9;font:550 14px/1.4 var(--display);font-variant-numeric:tabular-nums}
+.max-comparison>b{color:white}
+.max-comparison span{margin-left:auto}
 .lap-sheet .sheet-actions button{display:inline-flex;gap:9px;align-items:center;justify-content:center}
 @media(max-width:519px){
  .lap-sheet .screen{padding-bottom:12px}

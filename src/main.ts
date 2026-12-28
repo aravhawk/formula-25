@@ -15,7 +15,7 @@ import {conditions,setupFor,type Compound} from './setup.ts';
 import {presets,drivingSettings,presetName,choosePreset,assistsFor} from './driving.ts';
 import {lenses,displays} from './driver-view.ts';
 import {icon,openSetup,updateConsole} from './garage.ts';
-import {report,sectorTimes} from './engineer.ts';
+import {report,sectorTimes,maxComparison,finishExplanation} from './engineer.ts';
 import {signedTime} from './hud.ts';
 import {bestLap,qualifyingField,qualifyingBest} from './timing.ts';
 import {raceTiming} from './race-timing.ts';
@@ -249,7 +249,7 @@ const prefs:[string,Preference[]][]=[
   ['Graphics',[
     ['fieldOfView','Field of view',Object.entries(lenses),'normal','Choose a vertical field of view from the driver’s seat. A wider angle shows more of the track on either side.'],
     ['headMotion','Head motion',[['on','On'],['off','Off']],'on','Follow cornering and braking loads, suspension movement and a small glance into the turn. Reduced motion on your device overrides this setting.'],
-    ['display','Race HUD',Object.entries(displays),'full','Compact shows timing and warnings. Wheel only leaves instruments on the steering wheel, plus the start lights, radio and touch controls. Press V to cycle.'],
+    ['display','Race HUD',Object.entries(displays),'full','Compact shows the map, timing and warnings. Wheel only leaves instruments on the steering wheel, plus the start lights, radio and touch controls. Press V to cycle.'],
     ['halo','Halo pillar',[['soft','Translucent'],['solid','Solid']],'soft','A translucent centre pillar makes it easier to see the car ahead with a single screen. Solid shows the full cockpit frame.'],
     ['quality','Quality',[['auto','Adaptive'],['ultra','Ultra'],['performance','Performance']],'auto','Ultra adds sharper shadows and mirrors and a higher resolution ceiling. Resolution adjusts to target 120 fps on high-refresh displays.'],
     ['readout','Frame readout',[['on','On'],['off','Off']],'off','Shows resolution, average fps and p95 frame time. At 120 fps each frame has 8.33 ms.']]],
@@ -452,6 +452,7 @@ function paused(s:Session){
     ($('saveWarning').hidden?'':'<p class="sheet-text">'+safe($('saveWarning').textContent)+'</p>');
   show(g.event.city+' · '+session,'Paused',
     '<div class="pause-grid"><div class="menu">'+actions+'</div><div>'+alerts+report(g)+
+    (g.practice?'':maxComparison(references[g.event.round-1],g.trial?g.ghost?.time:g.qualifying?g.previousBest??undefined:bestLap(d),g.trial?'Personal best':'Your best'))+
     '<div class="renderer">'+s.world.backend+(s.world.status?' · '+s.world.status:'')+'</div></div></div>',()=>s.resume(),'pause-sheet');
   if(document.getElementById('reverse'))bind('reverse',()=>{d.toggleReverse();close();});
   bind('resume',close);bind('exit',leave);
@@ -489,6 +490,7 @@ function finish(s:Session){
       result==='saved'?compare+' · Ghost saved':compare;
     show('Time trial · '+e.city+' · '+conditions[g.setup.weather].label,title,
       '<div class="lap-result"><b>'+formatTime(last)+'</b><span>'+note+'</span></div>'+sectorTimes(g)+
+      maxComparison(references[e.round-1],g.invalid?undefined:last)+
       (best?'<p class="sheet-text">Best in these conditions <b>'+formatTime(best.time)+'</b></p>':'')+
       '<div class="sheet-actions"><button id="retryLap" class="primary" data-first>Try again'+icon('restart')+'</button><button id="backFromTrial" class="secondary">Return to garage</button></div>',leave,'narrow lap-sheet');
     bind('retryLap',()=>restart(s));bind('backFromTrial',close);s.offerReplay();return;
@@ -502,7 +504,7 @@ function finish(s:Session){
     if(g.invalid){
       const note=best?'Your '+formatTime(best)+' keeps P'+(gridSlot+1)+'.':'Try another flying lap or start from the back of the grid.';
       show('Qualifying · '+e.city,'Lap deleted','<p class="sheet-text">'+safe(g.invalid)+'. '+note+'</p>'+
-        sectorTimes(g)+'<div class="sheet-actions"><button class="primary" id="retryQualifying" data-first>Try again'+icon('restart')+'</button>'+
+        sectorTimes(g)+maxComparison(references[e.round-1],best??undefined,'Your best')+'<div class="sheet-actions"><button class="primary" id="retryQualifying" data-first>Try again'+icon('restart')+'</button>'+
         '<button class="secondary" id="toRace">Start P'+(gridSlot+1)+'</button></div>',leave,'narrow lap-sheet');
       bind('retryQualifying',retry);bind('toRace',start);s.offerReplay();return;
     }
@@ -510,7 +512,7 @@ function finish(s:Session){
       'Fastest rival <b>'+formatTime(g.targetTime)+'</b>. Sector gaps compare this lap to that target. Your best valid lap sets the grid.';
     const result=best!==null&&best<last?'Best '+formatTime(best):g.targetTime?signedTime(last-g.targetTime)+' to P1 target':'';
     show('Qualifying · '+e.city,'P'+(gridSlot+1)+' on the grid','<div class="lap-result"><b>'+formatTime(last)+'</b><span>'+result+'</span></div>'+sectorTimes(g)+
-      '<p class="sheet-text">'+comparison+'</p><div class="sheet-actions"><button class="primary" id="toRace" data-first>Start '+(e.sprint?'Sprint':'Grand Prix')+arrow+'</button>'+
+      maxComparison(references[e.round-1],last)+'<p class="sheet-text">'+comparison+'</p><div class="sheet-actions"><button class="primary" id="toRace" data-first>Start '+(e.sprint?'Sprint':'Grand Prix')+arrow+'</button>'+
       '<button class="secondary" id="retryQualifying">Another lap'+icon('restart')+'</button></div>',leave,'narrow lap-sheet');
     bind('retryQualifying',retry);bind('toRace',start);s.offerReplay();return;
   }
@@ -541,7 +543,9 @@ function resultSheet(s:Session,rows:Classification[],you:Classification){
       '<div class="sheet-actions"><button class="primary" id="retryResult" data-first>Retry save</button><button class="secondary" id="leaveResult">'+(s.saves.enabled?'Return to garage':'Leave without saving')+'</button></div>';
     dismiss=s.saves.enabled?leave:()=>finish(s);
   }
-  show('Chequered flag · '+e.city,'P'+you.position+' · '+DRIVER.name,'<dl class="stats">'+stat('Best lap',formatTime(bestLap(g.player)))+stat('Started','P'+(gridSlot+1))+stat('Pit stops',g.player.stops)+stat('Points',you.points)+'</dl>'+actions+
+  show('Chequered flag · '+e.city,'P'+you.position+' · '+DRIVER.name,finishExplanation(g,you.position)+
+    '<dl class="stats">'+stat('Best lap',formatTime(bestLap(g.player)))+stat('Started','P'+(g.player.slot+1))+stat('Pit stops',g.player.stops)+stat('Points',you.points)+'</dl>'+
+    maxComparison(references[e.round-1],bestLap(g.player),'Your best')+actions+
     '<table class="board"><thead><tr><th>Pos</th><th>Driver</th><th>Team</th><th>Race time</th><th>Pts</th></tr></thead><tbody>'+table+'</tbody></table>',dismiss,'wide');
   if(s.pendingStandings){bind('retryResult',()=>finish(s));bind('leaveResult',leave);}
   else{

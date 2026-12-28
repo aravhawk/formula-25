@@ -62,7 +62,8 @@ export function timingRows(game:GrandPrix){
 function driverRow(row:TimingRow,i:number){
   const {car:c,best,last,fastest,change}=row;
   const you=c.id===DRIVER.id;
-  const status=c.pit?'PIT':c.incident?'YELLOW':c.finishTime==null&&c.penalties?'+'+c.penalties+'s':'';
+  const penalty=row.result?.penalty??c.penalties;
+  const status=penalty?'+'+penalty+'s':c.finishTime!=null?'':c.pit?'PIT':c.incident?'YELLOW':'';
   const lastTone=c.lapInfo?.[c.lapTimes.length-1]?.cut?'deleted':last===best?fastest?'purple':'gain':'';
   return '<button id="order'+i+'" class="timing-row field-row'+(you?' own':'')+'" style="--team:'+colors[c.team]+'">'+
     '<b>'+pad(i+1)+'</b><span class="name"><strong>'+code(c)+'</strong><span>'+c.name+'</span></span>'+

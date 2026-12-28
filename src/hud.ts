@@ -8,6 +8,7 @@ import {proximity,brakingCue} from './race-guide.ts';
 import {lapDelta} from './time-trial.ts';
 import {timedDistance,timedInterval} from './timing.ts';
 import {PIT_LIMIT} from './pit-lane.ts';
+import {stopsRequired,STOP_PENALTY} from './strategy.ts';
 import {flagMessage} from './race-control.ts';
 import {launchPending,startPrompt} from './launch.ts';
 
@@ -17,6 +18,15 @@ const bar=(id:string,value:number)=>{
   if(el.percent!==n){el.percent=n;el.style.transform='scaleX('+n/100+')';}
 };
 export const signedTime=(value:number)=>(value>=0?'+':'−')+Math.abs(value).toFixed(3);
+
+export function raceNotice(g:GrandPrix){
+  if(g.qualifying)return '';
+  const d=g.player,required=stopsRequired(g,d);
+  const penalty=d.penalties?'+'+d.penalties+'s':'';
+  if(!required)return penalty?'Penalty '+penalty:'';
+  const rule=g.event.round===8&&d.stops<2?required+' stop'+(required===1?'':'s')+' due':'Change tyre type';
+  return (penalty?penalty+' · ':'')+rule+(d.completed>=g.laps-required?' or +'+STOP_PENALTY+'s':'');
+}
 
 export function comparison(g:GrandPrix,mirrors=false){
   const d=g.player;
@@ -47,6 +57,7 @@ export function comparison(g:GrandPrix,mirrors=false){
 function clock(g:GrandPrix,mirrors?:boolean){
   const d=g.player;
   text('position',g.practice?'FP':g.trial?'TT':g.qualifying?'Q':'P'+(g.order.indexOf(d)+1));
+  text('raceNotice',raceNotice(g));
   $('fieldSize').hidden=!!g.qualifying;
   text('driverCode',mirrors?'Behind':g.trial?'Time trial':g.practice?'Practice':g.qualifying?'Qualifying':'VER');
   text('lapNum',g.trial?'Flying lap':'Lap '+Math.min(g.laps,d.completed+1)+' / '+g.laps);
@@ -70,7 +81,6 @@ function status(g:GrandPrix,compact:boolean){
     text('tyres',d.tyre+' '+Math.round(100-d.wear*100)+'%');
     const temp=Math.round(d.tyres.temp.reduce((a,b)=>a+b,0)/4);
     text('condition',d.damage>.04?'Wing '+Math.round((1-d.damage)*100)+'%':temp+' °C');
-    g.track.drawMap($('raceMap'),d.distance,'#ff423b',g.ai,!g.water);
   }
   const label=d.pit?(d.speed>PIT_LIMIT+.1?'Pit entry':d.pit.hold&&!d.pit.moving?'Pit stop':'Pit limiter'):d.reverse?'Reverse':d.requested?'Box · '+g.nextTyre:
     d.drs?'DRS open':g.drsReady?'DRS ready':g.drsIn?'DRS '+g.drsIn+' m':d.boost?'Deploy':d.harvestKW>12?'Regen':(d.brakeAssist??0)>.15?'Brake assist':d.manual?'Manual':'ERS';
@@ -110,6 +120,7 @@ function pitMessage(d:PlayerCar){
 export function updateHud(session:Session,button:string){
   const g=session.game,compact=session.compact;
   clock(g,session.checking);status(g,compact);signals(g,session.countdown,button);
+  if(session.display!=='wheel')g.track.drawMap($('raceMap'),g.player.distance,'#ff423b',g.ai,!g.water);
   $('race').classList.toggle('underway',g.raceTime>5&&!session.help&&!g.practice);
   const cue=!session.countdown&&session.line&&brakingCue(g),panel=$('brakeCue');
   if(panel.hidden===!!cue)panel.hidden=!cue;

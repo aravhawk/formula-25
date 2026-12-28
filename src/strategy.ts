@@ -4,6 +4,8 @@ import {clamp,mod} from './data.ts';
 import {compounds,treaded} from './setup.ts';
 import {PIT_ENTRY} from './pit-lane.ts';
 
+export const STOP_PENALTY=30;
+
 export function stopsRequired(game:GrandPrix,car:RaceCar){
   if(game.qualifying||game.event.sprint||game.laps!==game.event.laps)return 0;
   const change=car.used.size===1&&!car.used.has('INTER')&&!car.used.has('WET');
