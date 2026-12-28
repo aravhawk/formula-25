@@ -13,7 +13,7 @@ import {element as $} from './dom.ts';
 interface Point {x:number; y:number}
 interface Joint {left:Point; right:Point}
 
-const HUB_X=384,HUB_Y=217,sections=12;
+const HUB_X=384,HUB_Y=217,sections=16;
 
 async function artwork(name:string){
   const img=new Image();
@@ -36,8 +36,26 @@ function handwheel(image:HTMLImageElement){
   return canvas;
 }
 
+// Bake the shadows inside the elbow into the existing suit fabric once.
+// The inside seam is on the opposite edge for the other arm.
+function foldedSuit(image:HTMLImageElement,side:number){
+  const canvas=document.createElement('canvas');
+  const w=canvas.width=image.width,h=canvas.height=image.height;
+  const c=canvas.getContext('2d')!;
+  c.drawImage(image,0,0);
+  c.globalCompositeOperation='source-atop';
+  c.translate(side<0?w:0,h*9/sections);
+  c.scale(-side*w,h);
+  c.rotate(.12);
+  c.scale(.85,.105);
+  const shadow=c.createRadialGradient(0,0,0,0,0,1);
+  shadow.addColorStop(0,'#030509da');shadow.addColorStop(.45,'#03050988');shadow.addColorStop(1,'#03050900');
+  c.fillStyle=shadow;c.fillRect(-1,-1,2,2);
+  return canvas;
+}
+
 // Map a horizontal UV strip onto the two triangles between adjacent arm joints.
-function fabric(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,lo:Joint,hi:Joint,row:number,rows:number){
+function fabric(ctx:CanvasRenderingContext2D,texture:HTMLCanvasElement,lo:Joint,hi:Joint,row:number,rows:number){
   const top=row*texture.height/rows,height=texture.height/rows,width=texture.width;
   const triangles=[[lo.left,lo.right,hi.left,0],[hi.right,hi.left,lo.right,1]] as const;
   for(const [a,b,c,reverse] of triangles){
@@ -64,11 +82,11 @@ function fabric(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,lo:Joint,h
 export function armPose(side:number,angle:number){
   const c=Math.cos(angle),s=Math.sin(angle);
   const wrist=new Vector3(side*302*c-78*s,side*302*s+78*c,0);
-  const shoulder=new Vector3(side*340,315,780);
+  const shoulder=new Vector3(side*320,360,810);
   const forearm=555,upper=630;
   const axis=shoulder.clone().sub(wrist),reach=axis.length();
   axis.normalize();
-  const pole=new Vector3(side*(.32-wrist.y*.0016),1,.1);
+  const pole=new Vector3(side,.93+.17*Math.max(0,(wrist.y+200)/200)**2,1);
   pole.addScaledVector(axis,-pole.dot(axis)).normalize();
   const along=(reach*reach+forearm*forearm-upper*upper)/(2*reach);
   const radius=Math.sqrt(Math.max(0,forearm*forearm-along*along));
@@ -76,21 +94,38 @@ export function armPose(side:number,angle:number){
   return {wrist,elbow,shoulder};
 }
 
-function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:number,angle:number,bottom:number,strip?:ArmStrip){
+// Turn the fabric normal around the elbow while keeping the cuff on the grip.
+export function sleeveJoints(side:number,angle:number){
   const {wrist,elbow,shoulder}=armPose(side,angle);
-  // Project both rigid segments from the same eye, independent of the
-  // screen crop. Only the raised elbow comes into view at deep lock.
-  const project=(p:Vector3)=>p.multiplyScalar(1/(1-p.z/1700));
-  project(elbow);project(shoulder);
-  const dx=elbow.x-wrist.x,dy=elbow.y-wrist.y,length=Math.hypot(dx,dy);
-  const elbowRow=8;
+  // Keep the lateral motion within the cockpit rails. Apply depth to
+  // vertical positions so the shoulder stays below even a portrait crop.
+  elbow.y/=1-elbow.z/1230;
+  shoulder.y/=1-shoulder.z/1230;
+  const dx=elbow.x-wrist.x,dy=elbow.y-wrist.y,fore=Math.hypot(dx,dy);
+  const ux=shoulder.x-elbow.x,uy=shoulder.y-elbow.y,upper=Math.hypot(ux,uy);
+  // A tighter bend needs more room for the inner seam.
+  const cosine=(dx*ux+dy*uy)/(fore*upper);
+  const radius=Math.min(fore*.48,upper*.48,54+92*(1-cosine));
+  const joints:Joint[]=[];
+  for(let i=0;i<=sections;i++){
+    // Six rows to the bend, six around it and four down the upper arm.
+    const t=clamp((i-6)/6,0,1),u=Math.max(0,(i-12)/4),v=Math.min(1,i/6);
+    const a=(1-v)*(fore-radius)+radius*(1-t)**2;
+    const b=u*u*(upper-radius)+radius*t*t;
+    const x=HUB_X+elbow.x-a*dx/fore+b*ux/upper;
+    const y=HUB_Y+elbow.y-a*dy/fore+b*uy/upper;
+    const tx=(1-t)*dx/fore+t*ux/upper,ty=(1-t)*dy/fore+t*uy/upper;
+    const half=(45+13*Math.sin(v*Math.PI)+6*t+11*u)/Math.hypot(tx,ty);
+    joints.push({left:{x:x-ty*half,y:y+tx*half},right:{x:x+ty*half,y:y-tx*half}});
+  }
+  return joints;
+}
+
+function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLCanvasElement,side:number,angle:number,bottom:number,strip?:ArmStrip){
+  const joints=sleeveJoints(side,angle);
   let previous;
   for(let i=0;i<=sections;i++){
-    const t=Math.min(1,i/elbowRow),u=Math.max(0,(i-elbowRow)/(sections-elbowRow));
-    const x=HUB_X+wrist.x+t*dx+u*(shoulder.x-elbow.x);
-    const y=HUB_Y+wrist.y+t*dy+u*(shoulder.y-elbow.y);
-    const half=(45+24*Math.sin(t*Math.PI*.5)+10*u)/length;
-    const joint={left:{x:x-dy*half,y:y+dx*half},right:{x:x+dy*half,y:y-dx*half}};
+    const joint=joints[i];
     if(strip){
       strip.setXYZ(i*2,joint.left.x-HUB_X,joint.left.y-HUB_Y,0);
       strip.setXYZ(i*2+1,joint.right.x-HUB_X,joint.right.y-HUB_Y,0);
@@ -102,7 +137,7 @@ function sleeve(ctx:CanvasRenderingContext2D,texture:HTMLImageElement,side:numbe
 }
 
 export class Cockpit {
-  suit:HTMLImageElement;
+  suits:HTMLCanvasElement[];
   cell:HTMLImageElement;
   wheel:HTMLCanvasElement;
   root:HTMLElement;
@@ -127,7 +162,7 @@ export class Cockpit {
     return new Cockpit(wheel,suit,cell);
   }
   constructor(wheel:HTMLImageElement,suit:HTMLImageElement,cell:HTMLImageElement){
-    this.suit=suit;this.cell=cell;this.wheel=handwheel(wheel);
+    this.suits=[foldedSuit(suit,-1),foldedSuit(suit,1)];this.cell=cell;this.wheel=handwheel(wheel);
     this.root=$('cockpit');
     this.root.style.transform='';
     this.canvas=$('driverRig');
@@ -181,8 +216,8 @@ export class Cockpit {
         c.setTransform(scale,0,0,scale,canvas.width/2-HUB_X*scale,this.hubY-HUB_Y*scale);
       }
       const bottom=HUB_Y+(canvas.height-this.hubY)/scale;
-      sleeve(c,this.suit,-1,angle,bottom,gpu?.arms[0]);
-      sleeve(c,this.suit,1,angle,bottom,gpu?.arms[1]);
+      sleeve(c,this.suits[0],-1,angle,bottom,gpu?.arms[0]);
+      sleeve(c,this.suits[1],1,angle,bottom,gpu?.arms[1]);
     }
     if(gpu&&world.mirrors)gpu.draw(world,d,eye,this,light);
     const previous=this.previous;

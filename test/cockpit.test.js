@@ -6,7 +6,7 @@ import {Circuit} from '../src/circuit.ts';
 import {Surface} from '../src/track-mesh.ts';
 import {GrandPrix,setupCircuit,STEP} from '../src/racing.ts';
 import {readings} from '../src/instruments.ts';
-import {armPose} from '../src/cockpit.ts';
+import {armPose,sleeveJoints} from '../src/cockpit.ts';
 import {Replay} from '../src/replay.ts';
 import {lightingPlan} from '../src/floodlights.ts';
 import {rivalRide} from '../src/suspension.ts';
@@ -28,6 +28,24 @@ test('Steering lock moves the elbows continuously without stretching either arm 
       assert(elbow.y>wrist.y&&elbow.z>0&&elbow.z<shoulder.z);
       if(last)assert(elbow.distanceTo(last)<6);
       last=elbow;
+    }
+  }
+});
+
+test('Both sleeves bend inside the cockpit crop without folding their texture over itself',()=>{
+  const area=(a,b,c)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const center=({left,right})=>new T.Vector2(left.x+right.x,left.y+right.y).multiplyScalar(.5);
+  for(const side of [-1,1])for(let i=-192;i<=192;i++){
+    const rows=sleeveJoints(side,i/100);
+    for(let j=1;j<rows.length;j++){
+      const {left:a,right:b}=rows[j-1],{left:c,right:d}=rows[j];
+      assert(area(a,b,c)>0&&area(d,c,b)>0);
+    }
+    const cuff=center(rows[0]),bend=center(rows[9]),shoulder=center(rows.at(-1));
+    assert(shoulder.y>217+480,'upper arm continues below a tall phone crop');
+    if(i*side<=-100){
+      assert(bend.y<217+150&&Math.abs(bend.x-384)<600);
+      assert(cuff.sub(bend).normalize().dot(shoulder.sub(bend).normalize())>-.85,'visible elbow bend');
     }
   }
 });
