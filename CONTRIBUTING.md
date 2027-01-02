@@ -13,7 +13,7 @@ The repository includes the season data and assets. Python is only needed to reg
 
 ## Before opening a pull request
 
-CI runs these three checks on every push and pull request:
+Run these checks locally before pushing. CI runs them on non-draft pull requests and pushes to `main`.
 
 ```sh
 pnpm run typecheck
